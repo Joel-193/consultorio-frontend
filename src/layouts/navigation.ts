@@ -1,0 +1,45 @@
+import {
+  CalendarDaysIcon,
+  CalendarOffIcon,
+  ClockIcon,
+  HouseIcon,
+  UserCogIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react'
+import { matchPath } from 'react-router'
+import type { Rol } from '@/types/user'
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  /** Roles que ven la opción y pueden entrar a la ruta (tabla de permisos de API.md). */
+  roles: Rol[]
+}
+
+const TODOS: Rol[] = ['admin', 'medico', 'secretaria']
+
+export const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Inicio', icon: HouseIcon, roles: TODOS },
+  { to: '/patients', label: 'Pacientes', icon: UsersIcon, roles: ['medico', 'secretaria'] },
+  { to: '/appointments', label: 'Agenda', icon: CalendarDaysIcon, roles: ['medico', 'secretaria'] },
+  { to: '/schedule/hours', label: 'Horario de atención', icon: ClockIcon, roles: TODOS },
+  { to: '/schedule/blocks', label: 'Días no laborables', icon: CalendarOffIcon, roles: TODOS },
+  { to: '/users', label: 'Usuarios', icon: UserCogIcon, roles: ['admin'] },
+]
+
+export const navItem = (to: string) => NAV_ITEMS.find((item) => item.to === to)!
+
+export const itemsForRol = (rol: Rol) => NAV_ITEMS.filter((item) => item.roles.includes(rol))
+
+/** Opción del menú a la que pertenece una ruta (`/patients/5` → Pacientes). */
+export function findNavItem(pathname: string): NavItem | undefined {
+  return NAV_ITEMS.find((item) => matchPath({ path: item.to, end: item.to === '/' }, pathname))
+}
+
+/** ¿Puede el rol entrar a esta ruta? Rutas fuera del menú se dejan pasar (404 o validación propia). */
+export function canAccess(pathname: string, rol: Rol) {
+  const item = findNavItem(pathname)
+  return !item || item.roles.includes(rol)
+}

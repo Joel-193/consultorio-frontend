@@ -1,0 +1,26 @@
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { ApiError } from './api'
+
+/**
+ * Errores generales → toast. Los que se manejan en otro lugar no se notifican:
+ * 401 (redirige a /login), 422 (bajo cada campo) y 429 (lo muestra el login).
+ */
+function notifyError(error: unknown) {
+  if (!(error instanceof ApiError)) return
+  if ([401, 422, 429].includes(error.status)) return
+  toast.error(error.message, { id: `api-error-${error.status}` })
+}
+
+export const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: notifyError }),
+  mutationCache: new MutationCache({ onError: notifyError }),
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      // Solo reintentar fallos de conexión o del servidor, nunca errores 4xx.
+      retry: (failureCount, error) =>
+        error instanceof ApiError && (error.status === 0 || error.status >= 500) && failureCount < 2,
+    },
+  },
+})

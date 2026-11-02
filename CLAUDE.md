@@ -44,12 +44,36 @@ Los archivos importados arriba son la fuente de verdad del proyecto (alcance, RF
 - Clara y simple: priorizar que funcione y sea estable antes que lo vistoso.
 - Estados de carga, vacío y error en cada listado.
 
+## Sistema de diseño (obligatorio)
+- **Todos** los colores, radios y tipografía se definen en un solo archivo: `src/index.css`
+  (variables de tema de shadcn/ui en `:root` = claro y `.dark` = oscuro, expuestas en `@theme inline`).
+- En los componentes, usar **solo clases semánticas**: `bg-background`, `text-foreground`, `bg-card`,
+  `bg-primary`, `text-primary-foreground`, `bg-muted`, `text-muted-foreground`, `border-border`,
+  `bg-destructive`, `text-success`, `bg-warning`, `bg-overlay`, `bg-sidebar`...
+- **Prohibido** usar colores directos (`bg-blue-500`, `text-gray-700`, `bg-black/10`, `#hex`, `oklch(...)`,
+  valores arbitrarios `bg-[...]`) en componentes, incluidos los de `components/ui/` al agregarlos con shadcn.
+- Si hace falta un color nuevo (p. ej. un estado de cita), crear el token en `src/index.css` con valor
+  claro y oscuro, y usarlo por su nombre. Cambiar la paleta debe requerir editar solo ese archivo.
+- Tema: `src/theme/` (Claro / Oscuro / Sistema, clave `tema` en localStorage). El script de `index.html`
+  aplica la clase `.dark` antes del primer render; si se cambia la clave, cambiarla en ambos lados.
+
+## Notas técnicas
+- shadcn/ui (estilo `radix-nova`): agregar componentes con `bunx --bun shadcn@latest add <nombre>`.
+  Su `sonner.tsx` usa `@/theme/useTheme` (no instalar `next-themes`).
+- TypeScript lado a lado: `typescript` apunta a `@typescript/typescript6` (API para typescript-eslint)
+  y `@typescript/native` es TS 7 (el `tsc` del build). No “arreglar” este alias.
+- Errores de la API: `ApiError` de `src/lib/api.ts`; errores 422 → `applyApiErrors(error, form.setError)`
+  (`src/lib/form-errors.ts`). Los errores generales (sin conexión, 403, 5xx) ya muestran un toast global
+  desde `src/lib/query-client.ts`.
+- Menú y permisos de rutas: un solo lugar, `src/layouts/navigation.ts`.
+
 ## Estructura
 ```
 src/
   lib/        cliente API, utilidades (fechas, formato)
   types/      tipos de la API
   auth/       contexto de sesión, login, rutas protegidas
+  theme/      proveedor de tema (claro/oscuro/sistema) y selector
   layouts/    layout con menú lateral según rol
   features/   un módulo por carpeta: patients/, appointments/, schedule/, users/ ...
   components/ componentes compartidos (ui/ para shadcn)

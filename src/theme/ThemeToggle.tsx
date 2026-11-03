@@ -17,14 +17,14 @@ const ICONS: Record<Theme, typeof SunIcon> = {
 
 const OPTIONS: Theme[] = ['light', 'dark', 'system']
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme()
   const CurrentIcon = ICONS[theme]
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Tema: ${THEME_LABELS[theme]}`} title="Cambiar tema">
+        <Button variant="outline" size="icon" className={className} aria-label={`Tema: ${THEME_LABELS[theme]}`} title="Cambiar tema">
           <CurrentIcon />
         </Button>
       </DropdownMenuTrigger>

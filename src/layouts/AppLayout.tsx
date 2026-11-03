@@ -1,55 +1,74 @@
-import { LogOutIcon } from 'lucide-react'
+import { MenuIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { useAuth } from '@/auth/useAuth'
 import { ThemeToggle } from '@/theme/ThemeToggle'
-import { ROL_LABELS } from '@/types/user'
 import { AppSidebar } from './AppSidebar'
 import { findNavItem } from './navigation'
+import { UserMenu } from './UserMenu'
+
+/**
+ * Estado inicial de la barra lateral en escritorio: la última elección del usuario
+ * (cookie de shadcn) o, si no hay, expandida en laptop/PC y colapsada en tablet.
+ */
+function initialSidebarOpen() {
+  const saved = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/)
+  if (saved) return saved[1] === 'true'
+  return window.matchMedia('(min-width: 1024px)').matches
+}
 
 /** Layout de todas las páginas protegidas: barra lateral + barra superior + contenido. */
 export function AppLayout() {
-  const { user, logout } = useAuth()
-  const { pathname } = useLocation()
-  const [loggingOut, setLoggingOut] = useState(false)
-  const title = findNavItem(pathname)?.label ?? 'Página no encontrada'
-
+  const { user } = useAuth()
+  const [defaultOpen] = useState(initialSidebarOpen)
   if (!user) return null
 
-  const handleLogout = async () => {
-    setLoggingOut(true)
-    await logout()
-  }
-
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar rol={user.rol} />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3 sm:px-4">
-          <SidebarTrigger className="md:hidden" aria-label="Abrir menú" />
-          <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h1>
-          <ThemeToggle />
-          <div className="min-w-0 max-w-40 text-right leading-tight sm:max-w-56">
-            <p className="truncate text-sm font-medium">{user.nombre}</p>
-            <p className="truncate text-xs text-muted-foreground">{ROL_LABELS[user.rol]}</p>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-          >
-            <LogOutIcon />
-          </Button>
-        </header>
-        <main className="flex flex-1 flex-col p-4 sm:p-6">
+      <SidebarInset className="min-w-0 bg-background">
+        <TopBar />
+        <main className="flex flex-1 flex-col px-3 pb-6 sm:px-4 lg:px-6">
           <Outlet />
         </main>
       </SidebarInset>
     </SidebarProvider>
+  )
+}
+
+function TopBar() {
+  const { pathname } = useLocation()
+  const { toggleSidebar, isMobile } = useSidebar()
+  const item = findNavItem(pathname)
+  const title = item?.label ?? 'Página no encontrada'
+  const Icon = item?.icon
+
+  return (
+    <div className="sticky top-0 z-20 bg-background/85 px-3 pt-3 pb-3 backdrop-blur-sm sm:px-4 sm:pt-4 lg:px-6">
+      <header className="flex h-16 items-center gap-2 rounded-2xl border border-border bg-card px-2 text-card-foreground shadow-sm sm:gap-3 sm:px-3">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-10 shrink-0 rounded-xl text-primary hover:bg-accent hover:text-accent-foreground"
+          onClick={toggleSidebar}
+          aria-label={isMobile ? 'Abrir menú' : 'Contraer o expandir menú'}
+          title="Menú"
+        >
+          <MenuIcon className="size-5" />
+        </Button>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {Icon && (
+            <span className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground sm:flex">
+              <Icon className="size-4.5" />
+            </span>
+          )}
+          <h1 className="truncate text-base font-semibold sm:text-lg">{title}</h1>
+        </div>
+        <ThemeToggle className="size-10 shrink-0 rounded-full" />
+        <UserMenu />
+      </header>
+    </div>
   )
 }

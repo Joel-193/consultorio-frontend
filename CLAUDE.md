@@ -1,6 +1,27 @@
 @../backend/.claude/docs/TITULACION.md
 @../backend/.claude/docs/API.md
 
+## Registro de sesiones
+
+### Al iniciar una sesión
+
+Antes de empezar a trabajar, lee con prioridad el log más reciente de `.claude/docs/sesiones/`,
+si existe. Úsalo como contexto, pero el código y el historial de Git prevalecen si hay diferencias.
+
+### Al cerrar una sesión
+
+Cuando yo diga "termina la sesión", "cierra la sesión" o algo equivalente:
+
+1. Crea un log en `.claude/docs/sesiones/` con el nombre `AAAA-MM-DD.md`, usando la fecha de hoy.
+2. Si ya existe un archivo con esa fecha, usa `AAAA-MM-DD-v2.md`, `-v3`, etc.
+3. El log debe tener un máximo de 40 líneas, escritas en listas:
+   - Qué se hizo (módulos, con hash de commit)
+   - Decisiones tomadas y por qué
+
+No hagas un commit solo para guardar el log. Si todo el trabajo ya tiene commit, deja el log
+sin commit para que entre en el siguiente. Si quedan otros cambios sin commit, avísame y espera
+mis instrucciones.
+
 # Frontend — Consultorio Dr. Freddy Pin P.
 
 SPA en React que consume la API REST del backend Laravel (`../backend`).
@@ -65,7 +86,15 @@ Los archivos importados arriba son la fuente de verdad del proyecto (alcance, RF
 - Errores de la API: `ApiError` de `src/lib/api.ts`; errores 422 → `applyApiErrors(error, form.setError)`
   (`src/lib/form-errors.ts`). Los errores generales (sin conexión, 403, 5xx) ya muestran un toast global
   desde `src/lib/query-client.ts`.
-- Menú y permisos de rutas: un solo lugar, `src/layouts/navigation.ts`.
+- Menú y permisos de rutas: un solo lugar, `src/layouts/navigation.ts`. Permisos de botones: `src/auth/permissions.ts`.
+- **Tablas de datos**: usar siempre `src/components/data-table/` (TanStack Table v9, ver ejemplo en
+  `features/patients/PatientsPage.tsx`; la próxima es Usuarios del admin):
+  - `useTableParams(FILTROS)` guarda página, `per_page` (5/10/20/50), `sort` y filtros en la URL.
+  - Paginación, orden y filtros se hacen **en el backend**. Solo marcar `enableSorting` o agregar un filtro
+    si API.md lo admite para ese endpoint; si no, avisar qué falta en el backend (no simularlo en el front).
+  - Columna "Opciones" siempre visible con `TableActionButton` (solo ícono + tooltip); las filas no son clicables.
+  - Confirmaciones con `ConfirmDialog` (AlertDialog): eliminar indica qué registro se borra; guardar una
+    edición pide confirmación antes de enviar y, si se cancela, conserva lo escrito.
 
 ## Estructura
 ```

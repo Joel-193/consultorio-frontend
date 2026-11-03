@@ -4,6 +4,9 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { ModulePlaceholder } from '@/components/ModulePlaceholder'
 import { NotFoundPage } from '@/components/StatusPages'
 import { HomePage } from '@/features/home/HomePage'
+import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
+import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
+import { PatientsPage } from '@/features/patients/PatientsPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { navItem } from '@/layouts/navigation'
 
@@ -24,7 +27,18 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          {['/patients', '/appointments', '/schedule/hours', '/schedule/blocks', '/users'].map(moduleRoute)}
+
+          {/* Pacientes: médico y secretaria ven; solo la secretaria crea y edita. */}
+          <Route element={<RequireAuth roles={navItem('/patients').roles} />}>
+            <Route path="/patients" element={<PatientsPage />} />
+            <Route path="/patients/:id" element={<PatientDetailPage />} />
+            <Route element={<RequireAuth roles={['secretaria']} />}>
+              <Route path="/patients/new" element={<PatientCreatePage />} />
+              <Route path="/patients/:id/edit" element={<PatientEditPage />} />
+            </Route>
+          </Route>
+
+          {['/appointments', '/schedule/hours', '/schedule/blocks', '/users'].map(moduleRoute)}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

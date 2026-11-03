@@ -7,4 +7,8 @@ import type { Rol } from '@/types/user'
 export const can = {
   /** Crear, editar y eliminar pacientes. */
   managePatients: (rol: Rol | undefined) => rol === 'secretaria',
+  /** Crear y reprogramar citas (incluido arrastrarlas en el calendario). */
+  manageAppointments: (rol: Rol | undefined) => rol === 'secretaria',
+  /** Marcar una cita como atendida, no asistió o cancelada. */
+  changeAppointmentStatus: (rol: Rol | undefined) => rol === 'secretaria' || rol === 'medico',
 }

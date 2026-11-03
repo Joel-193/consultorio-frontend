@@ -28,3 +28,6 @@ dist-ssr
 
 # Claude Code (local)
 .claude/settings.local.json
+
+# Capturas y registros de Playwright MCP
+.playwright-mcp/

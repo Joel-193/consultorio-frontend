@@ -1,0 +1,126 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import type { Paginated, Resource } from '@/types/api'
+import type {
+  Agenda,
+  Appointment,
+  AppointmentInput,
+  AvailableSlots,
+  RescheduleInput,
+  StatusInput,
+} from '@/types/appointment'
+
+/** Filtros de `GET /appointments` que usa el listado (API.md). */
+export const APPOINTMENT_FILTERS = ['from', 'to', 'status', 'patient_id'] as const
+export type AppointmentFilter = (typeof APPOINTMENT_FILTERS)[number]
+
+export interface AppointmentListParams {
+  filters: Record<AppointmentFilter, string>
+  page: number
+  perPage: number
+}
+
+export const appointmentKeys = {
+  all: ['appointments'] as const,
+  agenda: (from: string, to: string) => ['appointments', 'agenda', from, to] as const,
+  list: (params: AppointmentListParams) => ['appointments', 'list', params] as const,
+  detail: (id: number) => ['appointments', 'detail', id] as const,
+  slots: (date: string) => ['appointments', 'slots', date] as const,
+}
+
+/** `GET /appointments/agenda` del rango visible del calendario (máx. 62 días). */
+export function useAgenda(range: { from: string; to: string } | null) {
+  return useQuery<Agenda>({
+    queryKey: appointmentKeys.agenda(range?.from ?? '', range?.to ?? ''),
+    queryFn: ({ signal }) =>
+      api
+        .get<Resource<Agenda>>('/appointments/agenda', { query: { from: range!.from, to: range!.to }, signal })
+        .then((r) => r.data),
+    enabled: range !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** `GET /appointments` (RF17), filtrado y paginado en el servidor. */
+export function useAppointments(params: AppointmentListParams) {
+  return useQuery({
+    queryKey: appointmentKeys.list(params),
+    queryFn: ({ signal }) =>
+      api.get<Paginated<Appointment>>('/appointments', {
+        query: { ...params.filters, page: params.page, per_page: params.perPage },
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** `GET /appointments/{id}` (incluye `registrado_por`). */
+export function useAppointment(id: number | null) {
+  return useQuery({
+    queryKey: appointmentKeys.detail(id ?? 0),
+    queryFn: ({ signal }) =>
+      api.get<Resource<Appointment>>(`/appointments/${id}`, { signal }).then((r) => r.data),
+    enabled: id !== null && Number.isInteger(id) && id > 0,
+  })
+}
+
+/** `GET /schedule/available-slots?date=` para el selector de hora. */
+export function useAvailableSlots(date: string) {
+  return useQuery({
+    queryKey: appointmentKeys.slots(date),
+    queryFn: ({ signal }) =>
+      api.get<Resource<AvailableSlots>>('/schedule/available-slots', { query: { date }, signal }).then((r) => r.data),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
+    staleTime: 0,
+  })
+}
+
+/** Tras cualquier cambio: agenda, listado, detalle y horarios libres quedan desactualizados. */
+function useAfterChange() {
+  const queryClient = useQueryClient()
+  return (appointment?: Appointment) => {
+    if (appointment) {
+      queryClient.setQueryData<Appointment>(appointmentKeys.detail(appointment.id), (old) => ({
+        ...appointment,
+        registrado_por: appointment.registrado_por ?? old?.registrado_por,
+      }))
+    }
+    return queryClient.invalidateQueries({
+      queryKey: appointmentKeys.all,
+      predicate: (query) => query.queryKey[1] !== 'detail',
+    })
+  }
+}
+
+export function useCreateAppointment() {
+  const afterChange = useAfterChange()
+  return useMutation({
+    mutationFn: (input: AppointmentInput) =>
+      api.post<Resource<Appointment>>('/appointments', input).then((r) => r.data),
+    onSuccess: (appointment) => afterChange(appointment),
+  })
+}
+
+export function useRescheduleAppointment() {
+  const afterChange = useAfterChange()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: RescheduleInput }) =>
+      api.put<Resource<Appointment>>(`/appointments/${id}`, input).then((r) => r.data),
+    onSuccess: (appointment) => afterChange(appointment),
+  })
+}
+
+export function useChangeAppointmentStatus() {
+  const afterChange = useAfterChange()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: StatusInput }) =>
+      api.patch<Resource<Appointment>>(`/appointments/${id}/status`, input).then((r) => r.data),
+    onSuccess: (appointment) => afterChange(appointment),
+  })
+}
+
+/** Refresca la agenda y el listado (p. ej. si la API rechazó un movimiento). */
+export function useRefreshAppointments() {
+  const afterChange = useAfterChange()
+  return () => afterChange()
+}

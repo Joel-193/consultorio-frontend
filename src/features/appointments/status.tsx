@@ -1,0 +1,30 @@
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+import { ESTADO_CITA_LABELS, type EstadoCita } from '@/types/appointment'
+import { ESTADO_CITA_CLASS } from './status-colors'
+
+export function AppointmentStatusBadge({ estado, className }: { estado: EstadoCita; className?: string }) {
+  return (
+    <Badge className={cn('border-transparent', ESTADO_CITA_CLASS[estado], className)}>
+      {ESTADO_CITA_LABELS[estado]}
+    </Badge>
+  )
+}
+
+/** Leyenda de colores de la agenda (las canceladas no aparecen en el calendario). */
+export function AppointmentStatusLegend({ className }: { className?: string }) {
+  return (
+    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
+      {(['programada', 'atendida', 'no_asistio'] as const).map((estado) => (
+        <li key={estado} className="flex items-center gap-1.5">
+          <span className={cn('size-2.5 rounded-full', ESTADO_CITA_CLASS[estado])} />
+          {ESTADO_CITA_LABELS[estado]}
+        </li>
+      ))}
+      <li className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-bloqueo/40" />
+        Bloqueo / no laborable
+      </li>
+    </ul>
+  )
+}

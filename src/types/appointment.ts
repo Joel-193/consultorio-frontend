@@ -1,0 +1,85 @@
+import type { Patient } from './patient'
+
+export type EstadoCita = 'programada' | 'atendida' | 'cancelada' | 'no_asistio'
+
+export const ESTADO_CITA_LABELS: Record<EstadoCita, string> = {
+  programada: 'Programada',
+  atendida: 'Atendida',
+  no_asistio: 'No asistió',
+  cancelada: 'Cancelada',
+}
+
+export interface Appointment {
+  id: number
+  /** `yyyy-MM-dd` */
+  fecha: string
+  /** `HH:mm` (24 h) */
+  hora: string
+  motivo: string | null
+  estado: EstadoCita
+  observaciones: string | null
+  patient: Patient
+  /** Solo en `GET /appointments/{id}`. */
+  registrado_por?: { id: number; nombre: string }
+  created_at: string
+  updated_at: string
+}
+
+/** Body de `POST /appointments`. */
+export interface AppointmentInput {
+  patient_id: number
+  fecha: string
+  hora: string
+  motivo: string | null
+  observaciones: string | null
+}
+
+/** Body de `PUT /appointments/{id}` (reprogramar; todos opcionales). */
+export type RescheduleInput = Partial<Omit<AppointmentInput, 'patient_id'>>
+
+/** Body de `PATCH /appointments/{id}/status`. */
+export interface StatusInput {
+  estado: Exclude<EstadoCita, 'programada'>
+  observaciones?: string | null
+}
+
+/** Turno de atención (`/schedule/hours`). `dia_semana`: 1 lunes … 7 domingo (ISO). */
+export interface BusinessHour {
+  id: number
+  dia_semana: number
+  dia: string
+  hora_inicio: string
+  hora_fin: string
+}
+
+/** Bloqueo de agenda / día no laborable (`/schedule/blocks`). */
+export interface ScheduleBlock {
+  id: number
+  fecha_inicio: string
+  fecha_fin: string
+  dia_completo: boolean
+  hora_inicio: string | null
+  hora_fin: string | null
+  motivo: string
+  registrado_por?: { id: number; nombre: string }
+  created_at: string
+  updated_at: string
+}
+
+/** `GET /appointments/agenda?from=&to=` */
+export interface Agenda {
+  desde: string
+  hasta: string
+  duracion_cita: number
+  horarios: BusinessHour[]
+  citas: Appointment[]
+  bloqueos: ScheduleBlock[]
+}
+
+/** `GET /schedule/available-slots?date=` */
+export interface AvailableSlots {
+  fecha: string
+  duracion_cita: number
+  horarios: string[]
+  mensaje: string | null
+}

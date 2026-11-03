@@ -1,14 +1,24 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { LoginPage } from '@/auth/LoginPage'
 import { RequireAuth } from '@/auth/RequireAuth'
 import { ModulePlaceholder } from '@/components/ModulePlaceholder'
 import { NotFoundPage } from '@/components/StatusPages'
+import { AppointmentCreatePage, AppointmentEditPage } from '@/features/appointments/AppointmentFormPages'
+import { AppointmentsListPage } from '@/features/appointments/AppointmentsListPage'
 import { HomePage } from '@/features/home/HomePage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { navItem } from '@/layouts/navigation'
+
+// FullCalendar solo se descarga al abrir el calendario.
+const AgendaPage = lazy(() => import('@/features/appointments/AgendaPage').then((m) => ({ default: m.AgendaPage })))
+
+function CalendarLoading() {
+  return <p className="py-12 text-center text-sm text-muted-foreground">Cargando calendario…</p>
+}
 
 /** Ruta de un módulo del menú, con los roles definidos en navigation.ts. */
 function moduleRoute(to: string) {
@@ -38,7 +48,24 @@ export function App() {
             </Route>
           </Route>
 
-          {['/appointments', '/schedule/hours', '/schedule/blocks', '/users'].map(moduleRoute)}
+          {/* Agenda: médico y secretaria ven y cambian estados; solo la secretaria crea y reprograma. */}
+          <Route element={<RequireAuth roles={navItem('/appointments').roles} />}>
+            <Route
+              path="/appointments"
+              element={
+                <Suspense fallback={<CalendarLoading />}>
+                  <AgendaPage />
+                </Suspense>
+              }
+            />
+            <Route path="/appointments/list" element={<AppointmentsListPage />} />
+            <Route element={<RequireAuth roles={['secretaria']} />}>
+              <Route path="/appointments/new" element={<AppointmentCreatePage />} />
+              <Route path="/appointments/:id/edit" element={<AppointmentEditPage />} />
+            </Route>
+          </Route>
+
+          {['/schedule/hours', '/schedule/blocks', '/users'].map(moduleRoute)}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

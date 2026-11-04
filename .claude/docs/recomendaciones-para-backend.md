@@ -4,7 +4,7 @@ Problemas, sugerencias y decisiones pendientes detectados desde el frontend.
 Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 
 ## 2026-11-02 - Cédula ocupada por pacientes eliminados (soft delete)
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-03, commit backend `b3056b8`)
 **Detectado en:** módulo Pacientes del frontend (alta y eliminación de pacientes)
 
 ### Problema
@@ -40,7 +40,7 @@ Se recomienda la opción 1 porque mantiene una sola historia clínica por person
 - Actualizar `API.md` (nuevo endpoint o cambio de regla) para que el frontend agregue el botón.
 
 ## 2026-11-03 - Listado de citas: orden y búsqueda de paciente por texto
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-03, commit backend `bd70815`)
 **Detectado en:** Agenda del frontend, listado de citas (RF17, `/appointments/list`)
 
 ### Problema
@@ -70,7 +70,7 @@ Se recomienda la opción 1 solo con `sort`. `search` es opcional porque el selec
 - Actualizar `API.md`. El frontend activará `enableSorting` en las columnas admitidas.
 
 ## 2026-11-03 - Fechas en formato `yyyy-MM-dd` dentro de mensajes de error
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-03, commit backend `57725f7`)
 **Detectado en:** Agenda del frontend (mover una cita a un horario ocupado)
 
 ### Problema

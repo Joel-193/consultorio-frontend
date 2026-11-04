@@ -25,6 +25,8 @@ export interface Patient {
   estado_civil: EstadoCivil | null
   created_at: string
   updated_at: string
+  /** `null` si está activo. Una cita puede traer un paciente eliminado (sin ficha: 404). */
+  deleted_at: string | null
 }
 
 /** Body de `POST /patients` y `PUT /patients/{id}`. */

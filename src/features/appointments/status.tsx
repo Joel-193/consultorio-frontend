@@ -11,6 +11,15 @@ export function AppointmentStatusBadge({ estado, className }: { estado: EstadoCi
   )
 }
 
+/** Marca para el paciente de una cita que fue eliminado (`patient.deleted_at` ≠ null). */
+export function DeletedPatientBadge({ className }: { className?: string }) {
+  return (
+    <Badge variant="outline" className={cn('text-muted-foreground', className)}>
+      Eliminado
+    </Badge>
+  )
+}
+
 /** Leyenda de colores de la agenda (las canceladas no aparecen en el calendario). */
 export function AppointmentStatusLegend({ className }: { className?: string }) {
   return (

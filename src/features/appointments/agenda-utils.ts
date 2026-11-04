@@ -99,7 +99,7 @@ function citaEvents(agenda: Agenda, canDrag: boolean, now: { date: string; time:
     const draggable = canDrag && cita.estado === 'programada' && `${cita.fecha}T${cita.hora}` > nowKey
     return {
       id: String(cita.id),
-      title: cita.patient.nombre_completo,
+      title: cita.patient.deleted_at ? `${cita.patient.nombre_completo} (eliminado)` : cita.patient.nombre_completo,
       start: `${cita.fecha}T${cita.hora}:00`,
       end: `${cita.fecha}T${addMinutesToTime(cita.hora, agenda.duracion_cita)}:00`,
       color,

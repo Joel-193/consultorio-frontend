@@ -25,7 +25,7 @@ import { addMinutesToTime } from './agenda-utils'
 import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
 import type { Appointment, StatusInput } from '@/types/appointment'
 import { useAppointment, useChangeAppointmentStatus } from './api'
-import { AppointmentStatusBadge } from './status'
+import { AppointmentStatusBadge, DeletedPatientBadge } from './status'
 
 type NuevoEstado = StatusInput['estado']
 
@@ -105,8 +105,9 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
   return (
     <>
       <SheetHeader>
-        <div>
+        <div className="flex gap-1.5">
           <AppointmentStatusBadge estado={cita.estado} />
+          {p.deleted_at && <DeletedPatientBadge />}
         </div>
         <SheetTitle className="text-lg">
           {p.apellidos} {p.nombres}
@@ -173,12 +174,15 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
             </Link>
           </Button>
         )}
-        <Button variant="ghost" asChild>
-          <Link to={`/patients/${p.id}`}>
-            <UserIcon />
-            Ver ficha del paciente
-          </Link>
-        </Button>
+        {/* La ficha de un paciente eliminado da 404: sin enlace. */}
+        {!p.deleted_at && (
+          <Button variant="ghost" asChild>
+            <Link to={`/patients/${p.id}`}>
+              <UserIcon />
+              Ver ficha del paciente
+            </Link>
+          </Button>
+        )}
       </SheetFooter>
 
       <ConfirmDialog

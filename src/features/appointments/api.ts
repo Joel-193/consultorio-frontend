@@ -16,6 +16,8 @@ export type AppointmentFilter = (typeof APPOINTMENT_FILTERS)[number]
 
 export interface AppointmentListParams {
   filters: Record<AppointmentFilter, string>
+  /** `fecha`, `-fecha`, `estado` o `-estado`. */
+  sort: string
   page: number
   perPage: number
 }
@@ -47,7 +49,7 @@ export function useAppointments(params: AppointmentListParams) {
     queryKey: appointmentKeys.list(params),
     queryFn: ({ signal }) =>
       api.get<Paginated<Appointment>>('/appointments', {
-        query: { ...params.filters, page: params.page, per_page: params.perPage },
+        query: { ...params.filters, sort: params.sort, page: params.page, per_page: params.perPage },
         signal,
       }),
     placeholderData: keepPreviousData,

@@ -1,11 +1,16 @@
+import { ArchiveRestoreIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { BackLink } from '@/components/BackLink'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ListStates'
 import { PageHeader } from '@/components/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
-import { useCreatePatient, usePatient, useUpdatePatient } from './api'
+import { useCreatePatient, usePatient, useRestorePatient, useUpdatePatient } from './api'
 import { usePatientNav } from './navigation'
 import { PatientForm } from './PatientForm'
 
@@ -14,6 +19,22 @@ export function PatientCreatePage() {
   const navigate = useNavigate()
   const { list } = usePatientNav()
   const create = useCreatePatient()
+  const restore = useRestorePatient()
+  // Cédula de un paciente eliminado: la API envía su id solo si el usuario puede restaurarlo.
+  const [trashed, setTrashed] = useState<{ id: number; cedula: string } | null>(null)
+  const [confirming, setConfirming] = useState(false)
+
+  const confirmRestore = async () => {
+    if (!trashed) return
+    try {
+      const patient = await restore.mutateAsync(trashed.id)
+      toast.success(`Paciente ${patient.nombre_completo} restaurado (${patient.numero_historia}).`)
+      navigate(`/patients/${patient.id}`, { replace: true, state: { list } })
+    } catch {
+      // El toast global ya informa el error (p. ej. 409 si alguien lo restauró antes).
+      setConfirming(false)
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -22,14 +43,51 @@ export function PatientCreatePage() {
         title="Nuevo paciente"
         description="Registre los datos básicos del paciente."
       />
+      {trashed && (
+        <Alert className="mb-4">
+          <ArchiveRestoreIcon />
+          <AlertTitle>La cédula {trashed.cedula} pertenece a un paciente eliminado</AlertTitle>
+          <AlertDescription>
+            <p>Puede restaurarlo con su número de historia e historia clínica, en lugar de registrarlo de nuevo.</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => setConfirming(true)}>
+              <ArchiveRestoreIcon />
+              Restaurar paciente
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <PatientForm
         mode="create"
         onCancel={() => navigate(list)}
         onSubmit={async (input) => {
-          const patient = await create.mutateAsync(input)
-          toast.success(`Paciente ${patient.nombre_completo} registrado (${patient.numero_historia}).`)
-          navigate(list, { replace: true })
+          setTrashed(null)
+          try {
+            const patient = await create.mutateAsync(input)
+            toast.success(`Paciente ${patient.nombre_completo} registrado (${patient.numero_historia}).`)
+            navigate(list, { replace: true })
+          } catch (error) {
+            const id = error instanceof ApiError ? error.body.patient_id : undefined
+            if (error instanceof ApiError && error.body.codigo === 'paciente_eliminado' && typeof id === 'number') {
+              setTrashed({ id, cedula: input.cedula })
+            }
+            throw error // El formulario muestra el mensaje bajo la cédula.
+          }
         }}
+      />
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        pending={restore.isPending}
+        onConfirm={() => void confirmRestore()}
+        confirmLabel="Restaurar"
+        title="¿Restaurar este paciente?"
+        description={
+          <>
+            Se volverá a activar el paciente con cédula{' '}
+            <strong className="text-foreground">{trashed?.cedula}</strong>, con su número de historia e historia
+            clínica. Luego se abrirá su ficha. Los datos escritos en este formulario no se guardan.
+          </>
+        }
       />
     </div>
   )

@@ -14,7 +14,14 @@ function notifyError(error: unknown) {
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: notifyError }),
-  mutationCache: new MutationCache({ onError: notifyError }),
+  mutationCache: new MutationCache({
+    // `meta.handledStatuses`: códigos que la propia pantalla muestra (p. ej. 409 al eliminar un paciente).
+    onError: (error, _variables, _context, mutation) => {
+      const handled = mutation.meta?.handledStatuses as number[] | undefined
+      if (error instanceof ApiError && handled?.includes(error.status)) return
+      notifyError(error)
+    },
+  }),
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,

@@ -72,10 +72,24 @@ export function useDeletePatient() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => api.delete(`/patients/${id}`),
+    // 409 (citas pendientes) lo muestra el diálogo de eliminar, con la lista de citas.
+    meta: { handledStatuses: [409] },
     onSuccess: (_data, id) => {
       // La ficha puede seguir en pantalla hasta salir de ella: se marca como vieja sin volver a pedirla.
       void queryClient.invalidateQueries({ queryKey: patientKeys.detail(id), refetchType: 'none' })
       return queryClient.invalidateQueries({ queryKey: ['patients', 'list'] })
+    },
+  })
+}
+
+/** `POST /patients/{id}/restore` (solo secretaria): vuelve a activar un paciente eliminado. */
+export function useRestorePatient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api.post<Resource<Patient>>(`/patients/${id}/restore`).then((r) => r.data),
+    onSuccess: (patient) => {
+      queryClient.setQueryData(patientKeys.detail(patient.id), patient)
+      return queryClient.invalidateQueries({ queryKey: patientKeys.all })
     },
   })
 }

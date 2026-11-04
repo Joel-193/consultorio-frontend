@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { DataTable } from '@/components/data-table/DataTable'
-import { columnHelper } from '@/components/data-table/features'
+import { columnHelper, sortToState, stateToSort } from '@/components/data-table/features'
 import { TableActionButton } from '@/components/data-table/TableActionButton'
 import { useTableParams } from '@/components/data-table/use-table-params'
 import { EmptyState } from '@/components/ListStates'
@@ -19,15 +19,14 @@ import { APPOINTMENT_FILTERS, useAppointments } from './api'
 import { AppointmentSheet } from './AppointmentSheet'
 import { AppointmentsTabs } from './AppointmentsTabs'
 import { PatientPicker } from './PatientPicker'
-import { AppointmentStatusBadge } from './status'
+import { AppointmentStatusBadge, DeletedPatientBadge } from './status'
 
 const col = columnHelper<Appointment>()
 
-/** La API ordena siempre por fecha y hora: ninguna columna admite `sort`. */
+/** La API admite `sort` solo por fecha y estado (desempate por hora). */
 const columns = col.columns([
   col.accessor('fecha', {
     header: 'Fecha',
-    enableSorting: false,
     enableHiding: false,
     cell: (info) => <span className="tabular-nums">{formatDate(info.getValue())}</span>,
   }),
@@ -46,6 +45,7 @@ const columns = col.columns([
         <span className="font-medium">
           {row.original.patient.apellidos} {row.original.patient.nombres}
         </span>
+        {row.original.patient.deleted_at && <DeletedPatientBadge className="ml-1.5" />}
         <span className="block text-xs text-muted-foreground">CI {row.original.patient.cedula}</span>
       </span>
     ),
@@ -59,13 +59,13 @@ const columns = col.columns([
   }),
   col.accessor('estado', {
     header: 'Estado',
-    enableSorting: false,
     cell: (info) => <AppointmentStatusBadge estado={info.getValue()} />,
   }),
 ])
 
 const TODOS = 'todos'
-const NO_SORT = () => {}
+/** Orden del listado si la URL no trae `sort`: lo más reciente primero. */
+const DEFAULT_SORT = '-fecha'
 
 /** `/appointments/list`: listado de citas con filtros de fecha, paciente y estado (RF17). */
 export function AppointmentsListPage() {
@@ -73,9 +73,10 @@ export function AppointmentsListPage() {
   const location = useLocation()
   const params = useTableParams(APPOINTMENT_FILTERS)
   const { filters, page, perPage } = params
+  const sort = params.sort ?? DEFAULT_SORT
   // Un rango al revés no se envía (la API respondería 422); se avisa bajo el campo.
   const rangoInvalido = !!filters.from && !!filters.to && filters.to < filters.from
-  const query = useAppointments({ filters: rangoInvalido ? { ...filters, to: '' } : filters, page, perPage })
+  const query = useAppointments({ filters: rangoInvalido ? { ...filters, to: '' } : filters, sort, page, perPage })
   const meta = query.data?.meta
   const canManage = can.manageAppointments(user?.rol)
   const from = location.pathname + location.search
@@ -113,8 +114,12 @@ export function AppointmentsListPage() {
         data={query.data?.data}
         getRowId={(c) => String(c.id)}
         meta={meta}
-        sorting={[]}
-        onSortingChange={NO_SORT}
+        sorting={sortToState(sort)}
+        onSortingChange={(next) => {
+          // Quitar el orden vuelve al de por defecto; desde el de por defecto, pasa a fecha ascendente.
+          const nextSort = stateToSort(next) ?? (sort === DEFAULT_SORT ? 'fecha' : DEFAULT_SORT)
+          params.setSort(nextSort === DEFAULT_SORT ? null : nextSort)
+        }}
         perPage={perPage}
         onPerPageChange={params.setPerPage}
         onPageChange={(next) => {
@@ -217,8 +222,9 @@ export function AppointmentsListPage() {
         mobileRow={(c) => (
           <>
             <div className="flex items-start justify-between gap-2">
-              <p className="truncate font-medium">
+              <p className="min-w-0 truncate font-medium">
                 {c.patient.apellidos} {c.patient.nombres}
+                {c.patient.deleted_at && <DeletedPatientBadge className="ml-1.5" />}
               </p>
               <AppointmentStatusBadge estado={c.estado} className="shrink-0" />
             </div>

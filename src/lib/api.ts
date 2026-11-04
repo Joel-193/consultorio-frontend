@@ -11,12 +11,15 @@ export const MENSAJE_SIN_CONEXION =
 export class ApiError extends Error {
   readonly status: number
   readonly errors: ValidationErrors
+  /** Body completo del error (p. ej. `codigo`, `patient_id`, `citas_pendientes`). */
+  readonly body: Record<string, unknown>
 
-  constructor(status: number, message: string, errors: ValidationErrors = {}) {
+  constructor(status: number, message: string, errors: ValidationErrors = {}, body: Record<string, unknown> = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
+    this.body = body
   }
 
   get isValidation() {
@@ -98,6 +101,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
     response.status,
     errorBody.message || `Error inesperado del servidor (${response.status}).`,
     errorBody.errors,
+    errorBody as Record<string, unknown>,
   )
 }
 

@@ -89,3 +89,35 @@ Se recomienda la opción 1 solo con `sort`. `search` es opcional porque el selec
 ### Al implementarlo
 - Revisar los mensajes de `AgendaService` y de los FormRequests de citas y bloqueos.
 - Actualizar los tests que comparan mensajes.
+
+## 2026-11-03 - Verificar la cédula antes de completar el alta de paciente
+**Estado:** Pendiente
+**Detectado en:** módulo Pacientes del frontend (alta de paciente / "Restaurar paciente")
+
+### Problema
+- Hoy la API solo informa que una cédula pertenece a un paciente eliminado en el 422 de `POST /patients`.
+- Por eso "Restaurar paciente" aparece recién después de que la secretaria llena todos los campos obligatorios,
+  aunque esos datos no se usan al restaurar (se restaura el registro existente).
+- Resultado: trabajo perdido y una experiencia confusa en un caso frecuente (paciente que vuelve).
+
+### Opciones
+1. **Endpoint de verificación solo para secretaria (recomendada):** `GET /patients/check-cedula?cedula=...`.
+   - Respuesta sugerida: `{ "data": { "estado": "disponible" | "activo" | "eliminado", "patient_id"?: number } }`.
+     `patient_id` solo si está eliminado y el usuario puede restaurarlo (misma regla que el 422 actual).
+   - Debe validar el formato de la cédula (422 con `errors.cedula`), tener límite de solicitudes (`throttle`)
+     y **no** devolver datos personales (ni nombre ni historia), para no exponer quién es el paciente.
+   - `POST /patients` mantiene todas sus validaciones actuales (incluido el 422 con `codigo: "paciente_eliminado"`).
+   - Ventajas: el aviso aparece de inmediato; el contrato es pequeño y no cambia el alta.
+   - Desventajas: un endpoint más; permite saber si una cédula está registrada (mitigado: solo secretaria,
+     throttle y sin datos personales).
+2. **Sin cambios en el backend:** que el formulario pida primero la cédula sola y luego el resto.
+   - Ventaja: no requiere backend. Desventaja: igual necesita enviar un `POST` completo para saber el estado.
+     No resuelve el problema.
+
+Se recomienda la opción 1.
+
+### Al implementarlo
+- Ruta, FormRequest (formato de cédula) y Policy (solo secretaria; 403 médico/admin); `throttle` en la ruta.
+- Tests: disponible, activo, eliminado con y sin permiso de restaurar, formato inválido (422), 403 y 429.
+- Documentar en `API.md` y avisar en `cambios-para-frontend.md`. El frontend consultará al salir del campo cédula
+  y mostrará el aviso de inmediato (el 422 de `POST /patients` sigue como respaldo).

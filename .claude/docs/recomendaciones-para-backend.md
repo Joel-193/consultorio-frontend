@@ -91,7 +91,7 @@ Se recomienda la opción 1 solo con `sort`. `search` es opcional porque el selec
 - Actualizar los tests que comparan mensajes.
 
 ## 2026-11-03 - Verificar la cédula antes de completar el alta de paciente
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-03, commit backend `e0d4c6d`)
 **Detectado en:** módulo Pacientes del frontend (alta de paciente / "Restaurar paciente")
 
 ### Problema
@@ -121,3 +121,64 @@ Se recomienda la opción 1.
 - Tests: disponible, activo, eliminado con y sin permiso de restaurar, formato inválido (422), 403 y 429.
 - Documentar en `API.md` y avisar en `cambios-para-frontend.md`. El frontend consultará al salir del campo cédula
   y mostrará el aviso de inmediato (el 422 de `POST /patients` sigue como respaldo).
+
+## 2026-11-03 - Ficha de pacientes eliminados para el médico
+**Estado:** Aplicado (2026-11-03, commit backend `e0d4c6d`)
+**Detectado en:** diseño de Historia clínica + Consultas (paso 4 del frontend)
+
+### Problema
+- `GET /patients/{id}` responde 404 si el paciente está eliminado. En cambio, `GET /patients/{id}/history` y
+  `GET /patients/{id}/consultations` sí responden 200 al médico.
+- Así, el médico puede leer la historia clínica de un paciente eliminado (por ejemplo, desde una cita), pero no
+  tiene de dónde sacar el nombre, la cédula ni el n.º de historia para el encabezado. Si no hay consultas, la
+  pantalla no tiene ningún dato del paciente.
+- Pasar el paciente desde la cita no sirve: se pierde al recargar o al abrir un enlace directo.
+
+### Opciones
+1. **`GET /patients/{id}` devuelve también al paciente eliminado (con `deleted_at`) cuando quien consulta es médico
+   (recomendada).**
+   - Secretaria y admin siguen como hoy (404 para eliminados; el admin, 403).
+   - `GET /patients` (listado) no cambia: nunca lista eliminados.
+   - Ventajas: un solo origen de datos para la ficha; el frontend muestra "Paciente eliminado" y deja todo en
+     solo lectura; los enlaces directos funcionan.
+   - Desventaja: el resultado depende del rol (hay que documentarlo y cubrirlo con tests).
+2. **Incluir un resumen del paciente en `GET /patients/{id}/history`.**
+   - Ventaja: no toca la ficha. Desventaja: mezcla datos de dos recursos y la ficha seguiría con 404 para el médico.
+
+Se recomienda la opción 1: es el cambio más pequeño y deja la ficha como la única entrada.
+
+### Al implementarlo
+- `PatientController@show` (o el binding de la ruta): `withTrashed()` solo si `user.rol === 'medico'`.
+- Tests: médico ve eliminado (200, `deleted_at` ≠ null); secretaria → 404; admin → 403; listado sin cambios.
+- `PUT`/`DELETE` y `PUT /patients/{id}/history` siguen igual para eliminados.
+- Actualizar `API.md` (nota de `deleted_at` en Pacientes) y avisar en `cambios-para-frontend.md`. El frontend
+  mostrará el enlace "Ver ficha del paciente" en las citas de pacientes eliminados solo al médico.
+
+## 2026-11-03 - `consultation_id` en Appointment (solo médico)
+**Estado:** Aplicado (2026-11-03, commit backend `e0d4c6d`)
+**Detectado en:** diseño de Historia clínica + Consultas (paso 4 del frontend)
+
+### Problema
+- `Appointment` no indica si la cita ya tiene una consulta registrada.
+- En el detalle de la cita, el frontend no sabe si mostrar "Registrar consulta" o "Ver consulta". En una cita
+  `atendida` con consulta, "Registrar consulta" termina en 422 ("Esta cita ya tiene una consulta registrada.").
+- Consultar `GET /consultations?patient_id=&from=&to=` por cada cita agrega una llamada por cita (y en el
+  calendario, una por evento abierto).
+
+### Opciones
+1. **Agregar `consultation_id` (`number | null`) a `Appointment` solo cuando quien consulta es médico
+   (recomendada).**
+   - En `GET /appointments`, `GET /appointments/{id}` y `GET /appointments/agenda`.
+   - Para secretaria y admin el campo se omite, porque no deben ver contenido clínico.
+   - Ventajas: el frontend decide el botón sin llamadas extra. Desventaja: hay que cargar la relación
+     (`withExists`/`with` para evitar N+1).
+2. **Endpoint `GET /appointments/{id}/consultation`.**
+   - Desventaja: igual es una llamada extra por cita.
+
+Se recomienda la opción 1.
+
+### Al implementarlo
+- Relación `Appointment::consultation()` (hasOne) y eager loading en los tres endpoints; en `AppointmentResource`,
+  `consultation_id` con `$this->when($request->user()->rol === 'medico', ...)`.
+- Tests: médico recibe el id o `null`; secretaria no recibe el campo; sin N+1 en la agenda.
+- Actualizar `API.md` (Appointment) y avisar en `cambios-para-frontend.md`.

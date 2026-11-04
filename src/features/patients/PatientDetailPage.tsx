@@ -1,15 +1,20 @@
-import { PencilIcon, UserRoundXIcon } from 'lucide-react'
+import { ArchiveIcon, PencilIcon, UserRoundXIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { EmptyState, ErrorState } from '@/components/ListStates'
 import { PageHeader } from '@/components/PageHeader'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DeletedPatientBadge } from '@/features/appointments/status'
+import { ConsultationsTab } from '@/features/consultations/ConsultationsTab'
+import { HistoryTab } from '@/features/medical-history/HistoryTab'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { ESTADO_CIVIL_LABELS, type Patient } from '@/types/patient'
@@ -17,10 +22,19 @@ import { usePatient } from './api'
 import { DeletePatientButton } from './DeletePatientButton'
 import { usePatientNav } from './navigation'
 
-/** `/patients/:id` — ficha del paciente (médico: solo lectura). */
+const TABS = ['datos', 'historia', 'consultas'] as const
+type Tab = (typeof TABS)[number]
+
+/**
+ * `/patients/:id` — ficha del paciente. El médico ve además las pestañas "Historia clínica" y
+ * "Consultas" (`?tab=`) y, si el paciente fue eliminado, la ficha en solo lectura.
+ */
 export function PatientDetailPage() {
   const id = Number(useParams().id)
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const tabParam = params.get('tab') as Tab | null
+  const tab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'datos'
   const query = usePatient(id)
   const { list } = usePatientNav()
   const back = <BackLink to={list} label="Pacientes" />
@@ -77,11 +91,56 @@ export function PatientDetailPage() {
             <span>CI {patient.cedula}</span>
             <span aria-hidden>·</span>
             <span>{patient.edad} años</span>
+            {patient.deleted_at && <DeletedPatientBadge />}
           </span>
         }
-        actions={can.managePatients(user?.rol) && <PatientActions patient={patient} list={list} />}
+        actions={
+          can.managePatients(user?.rol) && !patient.deleted_at && <PatientActions patient={patient} list={list} />
+        }
       />
 
+      {patient.deleted_at && (
+        <Alert className="mb-4">
+          <ArchiveIcon />
+          <AlertTitle>Paciente eliminado</AlertTitle>
+          <AlertDescription>
+            Eliminado el {formatDateTime(patient.deleted_at)}. La ficha, la historia clínica y las consultas se
+            muestran en solo lectura.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {can.viewClinical(user?.rol) ? (
+        <Tabs
+          value={tab}
+          // Cambiar de pestaña no deja una entrada nueva en el historial ni arrastra la página de la tabla.
+          onValueChange={(next) => setParams(next === 'datos' ? {} : { tab: next }, { replace: true, state: { list } })}
+        >
+          <TabsList className="mb-4">
+            <TabsTrigger value="datos">Datos</TabsTrigger>
+            <TabsTrigger value="historia">Historia clínica</TabsTrigger>
+            <TabsTrigger value="consultas">Consultas</TabsTrigger>
+          </TabsList>
+          <TabsContent value="datos">
+            <PatientData patient={patient} />
+          </TabsContent>
+          <TabsContent value="historia">
+            <HistoryTab patientId={patient.id} canEdit={can.editClinical(user?.rol, patient)} list={list} />
+          </TabsContent>
+          <TabsContent value="consultas">
+            <ConsultationsTab patientId={patient.id} canCreate={can.editClinical(user?.rol, patient)} list={list} />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <PatientData patient={patient} />
+      )}
+    </div>
+  )
+}
+
+function PatientData({ patient }: { patient: Patient }) {
+  return (
+    <>
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -132,7 +191,7 @@ export function PatientDetailPage() {
       <p className="mt-4 text-xs text-muted-foreground">
         Registrado el {formatDateTime(patient.created_at)} · Última actualización {formatDateTime(patient.updated_at)}
       </p>
-    </div>
+    </>
   )
 }
 

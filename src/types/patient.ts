@@ -25,7 +25,10 @@ export interface Patient {
   estado_civil: EstadoCivil | null
   created_at: string
   updated_at: string
-  /** `null` si está activo. Una cita puede traer un paciente eliminado (sin ficha: 404). */
+  /**
+   * `null` si está activo. Una cita puede traer un paciente eliminado; su ficha solo la ve el médico
+   * (secretaria: 404), en solo lectura.
+   */
   deleted_at: string | null
 }
 

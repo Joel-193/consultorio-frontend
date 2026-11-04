@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2Icon, SaveIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cedulaError } from '@/lib/cedula'
 import { todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
+import type { EstadoCedula } from './api'
 import { ESTADO_CIVIL_LABELS, type EstadoCivil, type Patient, type PatientInput } from '@/types/patient'
 
 const SIN_ESTADO = 'sin_especificar'
@@ -85,14 +86,73 @@ interface PatientFormProps {
   patient?: Patient
   onSubmit: (input: PatientInput) => Promise<unknown>
   onCancel: () => void
+  /** Alta: consulta si la cédula está libre (`GET /patients/check-cedula`) mientras se escribe. */
+  checkCedula?: (cedula: string) => Promise<EstadoCedula>
+  /** Cédula de un paciente eliminado (para "Restaurar paciente"), o `null` para quitar el aviso. */
+  onTrashedChange?: (trashed: { id: number; cedula: string } | null) => void
 }
 
-export function PatientForm({ mode, patient, onSubmit, onCancel }: PatientFormProps) {
+/** Espera tras la última tecla antes de consultar la cédula. */
+const CEDULA_DEBOUNCE_MS = 300
+const MENSAJE_CEDULA_ACTIVA = 'Esta cédula ya está registrada.'
+
+export function PatientForm({ mode, patient, onSubmit, onCancel, checkCedula, onTrashedChange }: PatientFormProps) {
   const form = useForm<FormValues>({
     resolver: zodResolver(buildSchema(mode)),
     defaultValues: toFormValues(patient),
   })
   const { errors, isSubmitting } = form.formState
+
+  // --- Verificación de cédula en el alta -------------------------------------------------------
+  // Resultados ya obtenidos: una cédula verificada no se vuelve a consultar.
+  const cedulaResults = useRef(new Map<string, EstadoCedula>())
+  const cedulaInFlight = useRef(new Set<string>())
+  // Cédula que hay ahora en el campo: las respuestas de otra cédula se ignoran.
+  const currentCedula = useRef('')
+  const cedulaTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(cedulaTimer.current), [])
+
+  const showCedulaResult = (cedula: string, result: EstadoCedula) => {
+    if (currentCedula.current !== cedula) return
+    onTrashedChange?.(result.estado === 'eliminado' ? { id: result.patient_id, cedula } : null)
+    if (result.estado === 'activo') form.setError('cedula', { type: 'server', message: MENSAJE_CEDULA_ACTIVA })
+  }
+
+  const verifyCedula = async (cedula: string) => {
+    if (!checkCedula || cedulaError(cedula)) return // Incompleta o inválida: no se consulta.
+    const known = cedulaResults.current.get(cedula)
+    if (known) return showCedulaResult(cedula, known)
+    if (cedulaInFlight.current.has(cedula)) return
+    cedulaInFlight.current.add(cedula)
+    try {
+      const result = await checkCedula(cedula)
+      cedulaResults.current.set(cedula, result)
+      showCedulaResult(cedula, result)
+    } catch {
+      // Sin conexión, 403, 429…: sin aviso ni toast; POST /patients valida al final.
+    } finally {
+      cedulaInFlight.current.delete(cedula)
+    }
+  }
+
+  /** Al escribir o pegar: se quita el aviso anterior y se consulta tras una pausa corta. */
+  const onCedulaChange = (value: string) => {
+    const cedula = value.trim()
+    if (!checkCedula || cedula === currentCedula.current) return
+    currentCedula.current = cedula
+    clearTimeout(cedulaTimer.current)
+    onTrashedChange?.(null)
+    if (form.getFieldState('cedula').error?.type === 'server') form.clearErrors('cedula')
+    if (!cedulaError(cedula)) cedulaTimer.current = setTimeout(() => void verifyCedula(cedula), CEDULA_DEBOUNCE_MS)
+  }
+
+  /** Respaldo: al salir del campo se verifica sin esperar. */
+  const onCedulaBlur = (value: string) => {
+    if (!checkCedula) return
+    clearTimeout(cedulaTimer.current)
+    void verifyCedula(value.trim())
+  }
+  const cedulaField = form.register('cedula')
 
   // Edición: los datos válidos esperan aquí hasta que el usuario confirme en la ventana flotante.
   const [pendingInput, setPendingInput] = useState<PatientInput | null>(null)
@@ -147,7 +207,27 @@ export function PatientForm({ mode, patient, onSubmit, onCancel }: PatientFormPr
         </CardHeader>
         <CardContent>
           <FieldGroup className="grid gap-4 sm:grid-cols-2">
-            {text('cedula', 'Cédula *', { inputMode: 'numeric', maxLength: 10, autoComplete: 'off', autoFocus: mode === 'create' })}
+            <Field data-invalid={!!errors.cedula}>
+              <FieldLabel htmlFor="cedula">Cédula *</FieldLabel>
+              <Input
+                id="cedula"
+                aria-invalid={!!errors.cedula}
+                inputMode="numeric"
+                maxLength={10}
+                autoComplete="off"
+                autoFocus={mode === 'create'}
+                {...cedulaField}
+                onChange={(event) => {
+                  void cedulaField.onChange(event)
+                  onCedulaChange(event.target.value)
+                }}
+                onBlur={(event) => {
+                  void cedulaField.onBlur(event)
+                  onCedulaBlur(event.target.value)
+                }}
+              />
+              <FieldError errors={[errors.cedula]} />
+            </Field>
             {text(
               'numero_historia',
               mode === 'create' ? 'N.º de historia clínica' : 'N.º de historia clínica *',

@@ -21,6 +21,8 @@ export interface Appointment {
   patient: Patient
   /** Solo en `GET /appointments/{id}`. */
   registrado_por?: { id: number; nombre: string }
+  /** Solo para el médico: id de la consulta registrada desde esta cita, o `null`. */
+  consultation_id?: number | null
   created_at: string
   updated_at: string
 }

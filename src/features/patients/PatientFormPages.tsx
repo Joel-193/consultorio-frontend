@@ -10,7 +10,7 @@ import { ErrorState } from '@/components/ListStates'
 import { PageHeader } from '@/components/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
-import { useCreatePatient, usePatient, useRestorePatient, useUpdatePatient } from './api'
+import { checkCedula, useCreatePatient, usePatient, useRestorePatient, useUpdatePatient } from './api'
 import { usePatientNav } from './navigation'
 import { PatientForm } from './PatientForm'
 
@@ -23,7 +23,6 @@ export function PatientCreatePage() {
   // Cédula de un paciente eliminado: la API envía su id solo si el usuario puede restaurarlo.
   const [trashed, setTrashed] = useState<{ id: number; cedula: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
-
   const confirmRestore = async () => {
     if (!trashed) return
     try {
@@ -58,6 +57,8 @@ export function PatientCreatePage() {
       )}
       <PatientForm
         mode="create"
+        checkCedula={checkCedula}
+        onTrashedChange={setTrashed}
         onCancel={() => navigate(list)}
         onSubmit={async (input) => {
           setTrashed(null)

@@ -1,4 +1,5 @@
-import type { Rol } from '@/types/user'
+import type { Consultation } from '@/types/clinical'
+import type { Rol, User } from '@/types/user'
 
 /**
  * Acciones permitidas por rol (tabla de permisos de API.md).
@@ -11,4 +12,12 @@ export const can = {
   manageAppointments: (rol: Rol | undefined) => rol === 'secretaria',
   /** Marcar una cita como atendida, no asistió o cancelada. */
   changeAppointmentStatus: (rol: Rol | undefined) => rol === 'secretaria' || rol === 'medico',
+  /** Ver historia clínica y consultas (secretaria y admin: 403). */
+  viewClinical: (rol: Rol | undefined) => rol === 'medico',
+  /** Editar la historia y registrar consultas: médico y paciente activo (eliminado = solo lectura). */
+  editClinical: (rol: Rol | undefined, patient: { deleted_at: string | null } | undefined) =>
+    rol === 'medico' && !!patient && !patient.deleted_at,
+  /** Corregir una consulta: solo el médico autor y con el paciente activo. */
+  editConsultation: (user: User | null | undefined, consulta: Consultation) =>
+    user?.rol === 'medico' && consulta.medico.id === user.id && !consulta.patient.deleted_at,
 }

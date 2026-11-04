@@ -2,7 +2,9 @@ import {
   CalendarClockIcon,
   CalendarXIcon,
   CircleCheckIcon,
+  ClipboardPlusIcon,
   ClockIcon,
+  FileTextIcon,
   IdCardIcon,
   PhoneIcon,
   UserIcon,
@@ -21,6 +23,7 @@ import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { addMinutesToTime } from './agenda-utils'
 import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
 import type { Appointment, StatusInput } from '@/types/appointment'
@@ -70,11 +73,21 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState<string>()
 
+  const p = cita.patient
   const programada = cita.estado === 'programada'
   const yaLlego = cita.fecha <= todayApi()
+  const medico = can.viewClinical(user?.rol)
   const canReschedule = can.manageAppointments(user?.rol) && programada
   const canChange = can.changeAppointmentStatus(user?.rol) && programada
-  const estados: NuevoEstado[] = yaLlego ? ['atendida', 'no_asistio', 'cancelada'] : ['cancelada']
+  // El médico marca la cita como atendida registrando la consulta (sin "Atendida" suelto).
+  const estados: NuevoEstado[] = yaLlego
+    ? medico
+      ? ['no_asistio', 'cancelada']
+      : ['atendida', 'no_asistio', 'cancelada']
+    : ['cancelada']
+  const consultaId = medico ? cita.consultation_id : null
+  const canRegister =
+    medico && !consultaId && can.editClinical(user?.rol, p) && yaLlego && (programada || cita.estado === 'atendida')
 
   const open = (estado: NuevoEstado) => {
     setObservaciones(cita.observaciones ?? '')
@@ -99,8 +112,6 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
       }
     }
   }
-
-  const p = cita.patient
 
   return (
     <>
@@ -142,12 +153,30 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
         </div>
         {canChange && !yaLlego && (
           <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
-            Podrá marcarla como atendida o «no asistió» desde el día de la cita.
+            {medico
+              ? 'Podrá registrar la consulta o marcar «no asistió» desde el día de la cita.'
+              : 'Podrá marcarla como atendida o «no asistió» desde el día de la cita.'}
           </p>
         )}
       </div>
 
       <SheetFooter className="gap-2">
+        {consultaId && (
+          <Button asChild>
+            <Link to={`/consultations/${consultaId}`} state={{ from }}>
+              <FileTextIcon />
+              Ver consulta
+            </Link>
+          </Button>
+        )}
+        {canRegister && (
+          <Button asChild>
+            <Link to={`/patients/${p.id}/consultations/new?cita=${cita.id}`} state={{ from }}>
+              <ClipboardPlusIcon />
+              Registrar consulta
+            </Link>
+          </Button>
+        )}
         {canChange && (
           <div className="grid grid-cols-2 gap-2">
             {estados.map((estado) => {
@@ -155,8 +184,12 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
               return (
                 <Button
                   key={estado}
-                  variant={estado === 'cancelada' ? 'outline' : 'default'}
-                  className={estado === 'cancelada' ? 'col-span-2 text-destructive hover:text-destructive' : ''}
+                  variant={estado === 'cancelada' || medico ? 'outline' : 'default'}
+                  className={cn(
+                    estado === 'cancelada' && 'text-destructive hover:text-destructive',
+                    // Con un número impar de botones, "Cancelar cita" ocupa la fila completa.
+                    estado === 'cancelada' && estados.length % 2 === 1 && 'col-span-2',
+                  )}
                   onClick={() => open(estado)}
                 >
                   <Icon />
@@ -174,8 +207,8 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
             </Link>
           </Button>
         )}
-        {/* La ficha de un paciente eliminado da 404: sin enlace. */}
-        {!p.deleted_at && (
+        {/* La ficha de un paciente eliminado solo la ve el médico (secretaria: 404). */}
+        {(!p.deleted_at || medico) && (
           <Button variant="ghost" asChild>
             <Link to={`/patients/${p.id}`}>
               <UserIcon />

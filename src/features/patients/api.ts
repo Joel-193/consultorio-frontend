@@ -82,6 +82,17 @@ export function useDeletePatient() {
   })
 }
 
+export type EstadoCedula = { estado: 'disponible' | 'activo' } | { estado: 'eliminado'; patient_id: number }
+
+/**
+ * `GET /patients/check-cedula` (solo secretaria): ¿la cédula está libre? Sin datos personales.
+ * Llamada directa (sin TanStack Query) para que un fallo no muestre el toast global: el alta
+ * sigue validando la cédula en `POST /patients`.
+ */
+export function checkCedula(cedula: string, signal?: AbortSignal) {
+  return api.get<Resource<EstadoCedula>>('/patients/check-cedula', { query: { cedula }, signal }).then((r) => r.data)
+}
+
 /** `POST /patients/{id}/restore` (solo secretaria): vuelve a activar un paciente eliminado. */
 export function useRestorePatient() {
   const queryClient = useQueryClient()

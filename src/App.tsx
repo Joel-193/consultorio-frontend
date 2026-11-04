@@ -6,7 +6,10 @@ import { ModulePlaceholder } from '@/components/ModulePlaceholder'
 import { NotFoundPage } from '@/components/StatusPages'
 import { AppointmentCreatePage, AppointmentEditPage } from '@/features/appointments/AppointmentFormPages'
 import { AppointmentsListPage } from '@/features/appointments/AppointmentsListPage'
+import { ConsultationDetailPage } from '@/features/consultations/ConsultationDetailPage'
+import { ConsultationCreatePage, ConsultationEditPage } from '@/features/consultations/ConsultationFormPages'
 import { HomePage } from '@/features/home/HomePage'
+import { HistoryEditPage } from '@/features/medical-history/HistoryEditPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
@@ -46,6 +49,14 @@ export function App() {
               <Route path="/patients/new" element={<PatientCreatePage />} />
               <Route path="/patients/:id/edit" element={<PatientEditPage />} />
             </Route>
+          </Route>
+
+          {/* Historia clínica y consultas: solo el médico (secretaria y admin: 403). */}
+          <Route element={<RequireAuth roles={['medico']} />}>
+            <Route path="/patients/:id/history/edit" element={<HistoryEditPage />} />
+            <Route path="/patients/:id/consultations/new" element={<ConsultationCreatePage />} />
+            <Route path="/consultations/:id" element={<ConsultationDetailPage />} />
+            <Route path="/consultations/:id/edit" element={<ConsultationEditPage />} />
           </Route>
 
           {/* Agenda: médico y secretaria ven y cambian estados; solo la secretaria crea y reprograma. */}

@@ -1,7 +1,6 @@
 # Horario de atención y Días no laborables — Diseño
 
-Estado: enfoque aprobado por el usuario el 2026-11-06, con condiciones. Las decisiones de diseño del final siguen en
-revisión.
+Estado: enfoque y decisiones de diseño aprobados por el usuario el 2026-11-06, con condiciones.
 
 ## Intención
 
@@ -88,10 +87,14 @@ el campo y no se llama a la API.
 | Caso | Ejemplos | Mensaje |
 |---|---|---|
 | Vacío | | «Ingrese la hora de inicio.» o «Ingrese la hora de fin.», bajo su campo |
-| Formato incorrecto | `25:00`, `24:00`, `09:60`, `9:5`, `9:00`, `0900`, `abc` | «Use el formato HH:mm de 24 horas, por ejemplo 09:00.», bajo su campo |
-| Inicio igual o posterior al fin | `13:00` a `13:00`, `15:00` a `09:00` | «La hora de inicio debe ser anterior a la hora de fin.», bajo Fin |
+| Formato incorrecto | `25:00`, `24:00`, `09:60`, `9:5`, `0900`, `abc` | «Use el formato HH:mm de 24 horas, por ejemplo 09:00.», bajo su campo |
+| Inicio igual o posterior al fin | `13:00` a `13:00`, `15:00` a `09:00`, `9:00` a `09:00` | «La hora de inicio debe ser anterior a la hora de fin.», bajo Fin |
 
-Son válidas `00:00` y `23:59`. El formato exige dos dígitos en horas y minutos, sin autocompletar `9:00` a `09:00`.
+- Son válidas `00:00` y `23:59`.
+- **Hora de un dígito:** `9:00` se acepta y se completa a `09:00` al salir del campo. Solo se completa la hora; los
+  minutos siempre llevan dos dígitos, por lo que `9:5` se rechaza.
+- **Enviar con Enter sin salir del campo:** se aplica la misma regla. La API siempre recibe `09:00`, y la comparación de
+  inicio y fin se hace con el valor ya completado.
 
 ## Aviso de `citas_afectadas`
 
@@ -106,8 +109,9 @@ Después de crear o editar:
 | Admin | Fecha y hora | «Avise a la secretaria para reprogramarlas.» |
 | Médico | Fecha, hora y nombre | «Ver en la agenda» (`/appointments?fecha=`) y el mismo pedido de avisar a la secretaria |
 
-- La respuesta se reduce a `{ id, fecha, hora }` para el admin **antes** de guardarla en el estado, así el resto de los
-  datos no llega a ningún componente.
+- La respuesta se reduce al recibirla, en la propia mutación: `{ id, fecha, hora }` para el admin, y además el nombre
+  para el médico. Así el resto de los datos no se guarda en caché ni llega a ningún componente. Sigue viéndose en la
+  pestaña de red hasta que el backend lo corrija.
 - Nadie ve motivo, observaciones, cédula ni demás datos en este aviso, aunque la API los envíe.
 
 ## Citas por reprogramar
@@ -117,10 +121,11 @@ cerrar el aviso (decisión de diseño, no pedida).
 
 - **Fuente:** una sola llamada a `GET /appointments/agenda` desde hoy hasta hoy + 62 días, el máximo que admite la API.
 - **Regla, igual a `AgendaService::affectedAppointments`:**
-  - Estado `programada`.
+  - Solo estado `programada`. Las citas atendidas, canceladas o marcadas «No asistió» nunca cuentan, aunque sean de hoy.
   - Fecha dentro del bloqueo.
   - Día completo, o `hora < hora_fin` y `hora_inicio < hora + duracion_cita`.
-- **Citas de hoy cuya hora ya pasó:** también se cuentan, como hace la API, porque se pueden reprogramar a una hora futura.
+- **Citas de hoy cuya hora ya pasó:** se cuentan solo si siguen pendientes (`programada`), como hace la API, porque se
+  pueden reprogramar a una hora futura.
 
 | Situación | Se muestra |
 |---|---|
@@ -130,6 +135,8 @@ cerrar el aviso (decisión de diseño, no pedida).
 | Bloqueo parcialmente cubierto, sin citas | «Sin citas hasta el dd/MM/yyyy» |
 | Bloqueo parcialmente cubierto, con citas | Botón «N citas por reprogramar» y la nota «revisado hasta el dd/MM/yyyy» |
 | Bloqueo fuera de la ventana | «Citas sin revisar: faltan más de 62 días» |
+| Bloqueo que empezó antes de hoy, sin citas | «Sin citas desde hoy» (o «Sin citas desde hoy hasta el dd/MM/yyyy» si además es parcial) |
+| Bloqueo que empezó antes de hoy, con citas | Botón «N citas por reprogramar» y la nota «revisado desde hoy» (y «hasta el dd/MM/yyyy» si es parcial) |
 | Error | «No se pudieron revisar las citas» y «Reintentar». Un error **nunca** parece un cero |
 
 Cada cita de la lista:
@@ -142,18 +149,22 @@ Cada cita de la lista:
 
 - **Actualización:** tras guardar o eliminar se refrescan horario y bloqueos, y también agenda y horarios libres
   (`appointmentKeys.all`), porque ambos dependen de ellos.
-- **Sin red:** consultas y guardados usan `networkMode: 'always'`. Fallan de inmediato, avisan y no se envían después.
-  El panel sigue abierto con lo escrito.
+- **Sin red:** consultas y guardados usan `networkMode: 'always'`. Los guardados fallan de inmediato, avisan y no se
+  envían después; el panel sigue abierto con lo escrito. Las consultas reintentan 2 veces, unos 3 s, y luego muestran el error.
+- **Volver a la pestaña:** bloqueos y citas por reprogramar se refrescan, para ver bloqueos creados en otro equipo.
 - **Errores:**
   - 422: bajo cada campo, también `dia_semana` («ya tiene 2 turnos») y `hora_inicio` (cruce).
   - Otros: toast global, y el panel conserva lo escrito.
   - La consulta de citas por reprogramar usa `meta.silent`, porque su error se muestra junto al dato.
 - **Listas:** con error y sin datos, `ErrorState`. Con datos ya cargados, si falla un refresco se mantienen.
-- **Panel:** no se cierra al hacer clic fuera, para no perder lo escrito. Se cierra con «Cancelar» o la X.
+  **Excepción:** en citas por reprogramar, el error tiene prioridad sobre los datos previos, para que un dato viejo nunca
+  parezca «Sin citas por reprogramar».
+- **Panel:** no se cierra al hacer clic fuera ni con Escape, para no perder lo escrito. Se cierra con «Cancelar» o la X,
+  que se deshabilitan mientras se guarda.
 - **Móvil:** filas y bloqueos se apilan; sin tablas anchas.
 - **Diseño:** solo clases semánticas de `src/index.css`.
 
-## Excepción a la regla de `DataTable` (requiere aprobación)
+## Excepción a la regla de `DataTable`
 
 Ninguna de las dos pantallas usa `components/data-table/`, igual que «Citas de hoy» en Inicio.
 
@@ -174,18 +185,31 @@ Sin cambios. Se anotan tres recomendaciones en `.claude/docs/recomendaciones-par
 ## Pruebas
 
 - Playwright con API simulada en `e2e-local/horario/`, ignorada por git. Ninguna escritura llega al backend.
-- Recorrido real con los tres roles solo de lectura: falla si se envía algo distinto de `GET`, login y logout. Así, el
-  horario provisional no se toca.
+- Recorrido real con los tres roles solo de lectura: **aborta** y marca como fallo cualquier petición distinta de `GET`,
+  login y logout, antes de que llegue al backend. Así, el horario provisional y los bloqueos no se tocan. Login y logout
+  solo escriben el token de sesión.
 
-## Decisiones de diseño para revisar
+## Decisiones de diseño aprobadas
 
-Estas no las pidió el usuario:
+Propuestas durante el diseño y aprobadas por el usuario el 2026-11-06:
 
 - **Horas como texto `HH:mm`, no `type="time"`:** ese control puede mostrar AM/PM según el sistema, y la interfaz exige 24 h.
 - **Citas por reprogramar también para el médico.**
-- **Citas de hoy cuya hora ya pasó:** se cuentan, igual que en la API.
+- **Citas de hoy cuya hora ya pasó:** se cuentan solo si siguen pendientes (`programada`).
 - **Duración como `Select`:** ya está disponible, sin agregar un componente nuevo.
 
 ## A criterio de quien implementa
 
 Detalles visuales dentro del sistema de diseño, íconos y textos no fijados aquí.
+
+## Decisiones tomadas tras la revisión del spec (para revisar después)
+
+El usuario pidió decidir lo dudoso con el criterio más conservador y anotarlo aquí. Se tomaron el 2026-11-06:
+
+- **Citas de días pasados dentro de un bloqueo ya iniciado:** la API las cuenta al guardar, pero la ventana de la agenda
+  empieza hoy. Se mantiene una sola llamada y el texto aclara «desde hoy», para no afirmar que no hay citas. Por eso el
+  número puede ser menor que el del aviso. **Alternativa descartada:** una segunda consulta hacia atrás.
+- **Excepción a `DataTable`:** se aplica como está descrita. **Motivo:** los endpoints no paginan, ordenan ni filtran por
+  columna, y simularlo contradice `CLAUDE.md`. La excepción no quedó aprobada por separado: revisar.
+- **Datos reducidos en la propia mutación**, no al mostrar el aviso: menos datos del admin en memoria.
+

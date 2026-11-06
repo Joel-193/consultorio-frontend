@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduleBlock } from '@/types/appointment'
+import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
 import { useDeleteScheduleBlock, useScheduleBlocks } from './api'
 import { BlockSheet } from './BlockSheet'
-import { blockDates, blockHours } from './schedule-utils'
+import { type AffectedCita, blockDates, blockHours } from './schedule-utils'
 
 /** `/schedule/blocks`: bloqueos vigentes y futuros. Admin y médico gestionan; la secretaria solo ve. */
 export function BlocksPage() {
@@ -21,6 +22,7 @@ export function BlocksPage() {
   const query = useScheduleBlocks()
   const gestiona = can.manageSchedule(user?.rol)
   const [sheet, setSheet] = useState<{ block?: ScheduleBlock } | null>(null)
+  const [afectadas, setAfectadas] = useState<AffectedCita[] | null>(null)
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -77,8 +79,12 @@ export function BlocksPage() {
         open={sheet !== null}
         block={sheet?.block}
         onClose={() => setSheet(null)}
-        onSaved={() => toast.success('Día no laborable guardado.')}
+        onSaved={(citas) => {
+          if (citas.length > 0) setAfectadas(citas)
+          else toast.success('Día no laborable guardado.')
+        }}
       />
+      <AffectedAppointmentsDialog citas={afectadas} onClose={() => setAfectadas(null)} />
     </div>
   )
 }

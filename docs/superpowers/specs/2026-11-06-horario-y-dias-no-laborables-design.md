@@ -113,6 +113,7 @@ Después de crear o editar:
   para el médico. Así el resto de los datos no se guarda en caché ni llega a ningún componente. Sigue viéndose en la
   pestaña de red hasta que el backend lo corrija.
 - Nadie ve motivo, observaciones, cédula ni demás datos en este aviso, aunque la API los envíe.
+- Con una sola cita, los textos van en singular («quedó dentro», «reprogramarla»).
 
 ## Citas por reprogramar
 

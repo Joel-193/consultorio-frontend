@@ -1,19 +1,14 @@
 import { useAuth } from '@/auth/useAuth'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { ROL_LABELS } from '@/types/user'
+import { AdminHome } from './AdminHome'
+import { SecretaryHome } from './SecretaryHome'
+import { TodayHeader } from './TodayHeader'
 
+/** Cada rol tiene su componente: así ninguno lanza consultas que la API le negaría. */
 export function HomePage() {
   const { user } = useAuth()
   if (!user) return null
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Bienvenido(a), {user.nombre}</CardTitle>
-        <CardDescription>
-          Ingresó como {ROL_LABELS[user.rol].toLowerCase()}. Use el menú para abrir un módulo.
-        </CardDescription>
-      </CardHeader>
-    </Card>
-  )
+  if (user.rol === 'admin') return <AdminHome user={user} />
+  if (user.rol === 'secretaria') return <SecretaryHome />
+  return <TodayHeader />
 }

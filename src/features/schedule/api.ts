@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/auth/useAuth'
 import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
 import type { Resource } from '@/types/api'
-import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
+import type {
+  BusinessHour,
+  BusinessHourInput,
+  SavedBlock,
+  ScheduleBlock,
+  ScheduleBlockInput,
+} from '@/types/appointment'
+import { toAffected } from './schedule-utils'
 
 export const scheduleKeys = {
   all: ['schedule'] as const,
@@ -48,6 +56,45 @@ export function useDeleteBusinessHour() {
   return useMutation({
     networkMode: 'always',
     mutationFn: (id: number) => api.delete(`/schedule/hours/${id}`),
+    onSuccess: afterChange,
+  })
+}
+
+/** `GET /schedule/blocks`: los que terminan hoy o después. Al volver a la pestaña, por si se crearon en otro equipo. */
+export function useScheduleBlocks() {
+  return useQuery<ScheduleBlock[]>({
+    queryKey: scheduleKeys.blocks,
+    queryFn: ({ signal }) => api.get<Resource<ScheduleBlock[]>>('/schedule/blocks', { signal }).then((r) => r.data),
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+  })
+}
+
+/**
+ * `POST` o `PUT /schedule/blocks`. Las citas afectadas se reducen aquí, al recibirlas, para que el resto de
+ * los datos no quede en la caché de la mutación ni llegue a ningún componente.
+ */
+export function useSaveScheduleBlock() {
+  const { user } = useAuth()
+  const afterChange = useAfterScheduleChange()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ id, input }: { id?: number; input: ScheduleBlockInput }) => {
+      const saved = await (id
+        ? api.put<SavedBlock>(`/schedule/blocks/${id}`, input)
+        : api.post<SavedBlock>('/schedule/blocks', input))
+      return { data: saved.data, citas_afectadas: toAffected(saved.citas_afectadas, user?.rol) }
+    },
+    onSuccess: afterChange,
+  })
+}
+
+/** `DELETE /schedule/blocks/{id}` */
+export function useDeleteScheduleBlock() {
+  const afterChange = useAfterScheduleChange()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (id: number) => api.delete(`/schedule/blocks/${id}`),
     onSuccess: afterChange,
   })
 }

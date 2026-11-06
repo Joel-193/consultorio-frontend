@@ -1,4 +1,7 @@
 import type { z } from 'zod'
+import { formatDate } from '@/lib/dates'
+import type { Appointment, ScheduleBlock } from '@/types/appointment'
+import type { Rol } from '@/types/user'
 
 /** Días en orden ISO, como `dia_semana`. Lista fija: un día sin turnos no llega en la API. */
 export const DIAS_SEMANA = [
@@ -37,4 +40,33 @@ export function validateHours(inicio: string, fin: string, ctx: z.RefinementCtx)
   if (TIME_24H.test(start) && TIME_24H.test(end) && start >= end) {
     ctx.addIssue({ code: 'custom', path: ['hora_fin'], message: 'La hora de inicio debe ser anterior a la hora de fin.' })
   }
+}
+
+/** `25/12/2026` o `24/12/2026 – 26/12/2026`. */
+export function blockDates(block: ScheduleBlock) {
+  const inicio = formatDate(block.fecha_inicio)
+  return block.fecha_inicio === block.fecha_fin ? inicio : `${inicio} – ${formatDate(block.fecha_fin)}`
+}
+
+/** `Día completo` o `15:00–19:00`. */
+export function blockHours(block: ScheduleBlock) {
+  return block.dia_completo ? 'Día completo' : `${block.hora_inicio}–${block.hora_fin}`
+}
+
+/** Cita de `citas_afectadas`, solo con lo que el rol puede ver. */
+export interface AffectedCita {
+  id: number
+  fecha: string
+  hora: string
+  paciente?: string
+}
+
+/** Descarta el resto de la respuesta: el admin no tiene acceso a Citas ni a Pacientes y solo recibe fecha y hora. */
+export function toAffected(citas: Appointment[], rol: Rol | undefined): AffectedCita[] {
+  return citas.map(({ id, fecha, hora, patient }) => ({
+    id,
+    fecha,
+    hora,
+    ...(rol === 'medico' && { paciente: patient.nombre_completo }),
+  }))
 }

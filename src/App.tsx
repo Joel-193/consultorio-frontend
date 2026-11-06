@@ -13,6 +13,7 @@ import { HistoryEditPage } from '@/features/medical-history/HistoryEditPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
+import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { navItem } from '@/layouts/navigation'
@@ -80,9 +81,10 @@ export function App() {
           {/* Todos los roles ven; admin y médico gestionan (los botones se ocultan a la secretaria). */}
           <Route element={<RequireAuth roles={navItem('/schedule/hours').roles} />}>
             <Route path="/schedule/hours" element={<HoursPage />} />
+            <Route path="/schedule/blocks" element={<BlocksPage />} />
           </Route>
 
-          {['/schedule/blocks', '/users'].map(moduleRoute)}
+          {['/users'].map(moduleRoute)}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

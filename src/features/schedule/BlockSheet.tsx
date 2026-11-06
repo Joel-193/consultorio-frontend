@@ -1,0 +1,197 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Loader2Icon, SaveIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { z } from 'zod'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SheetFooter } from '@/components/ui/sheet'
+import { todayApi } from '@/lib/dates'
+import { applyApiErrors } from '@/lib/form-errors'
+import type { ScheduleBlock, ScheduleBlockInput } from '@/types/appointment'
+import { useSaveScheduleBlock } from './api'
+import { type AffectedCita, normalizeTime, validateHours } from './schedule-utils'
+import { ScheduleSheet } from './ScheduleSheet'
+import { TimeField } from './TimeField'
+
+/** El mínimo de hoy solo aplica al crear, igual que en la API. */
+function blockSchema(mode: 'create' | 'edit') {
+  return z
+    .object({
+      fecha_inicio: z.string(),
+      fecha_fin: z.string(),
+      duracion: z.enum(['dia', 'horas']),
+      hora_inicio: z.string(),
+      hora_fin: z.string(),
+      motivo: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      const issue = (campo: string, message: string) => ctx.addIssue({ code: 'custom', path: [campo], message })
+      if (!values.fecha_inicio) issue('fecha_inicio', 'Ingrese la fecha de inicio.')
+      else if (mode === 'create' && values.fecha_inicio < todayApi()) {
+        issue('fecha_inicio', 'No se pueden crear bloqueos en fechas pasadas.')
+      }
+      if (!values.fecha_fin) issue('fecha_fin', 'Ingrese la fecha de fin.')
+      else if (values.fecha_inicio && values.fecha_fin < values.fecha_inicio) {
+        issue('fecha_fin', 'La fecha de fin debe ser igual o posterior a la fecha de inicio.')
+      }
+      const motivo = values.motivo.trim()
+      if (!motivo) issue('motivo', 'Ingrese el motivo.')
+      else if (motivo.length > 255) issue('motivo', 'Máximo 255 caracteres.')
+      if (values.duracion === 'horas') validateHours(values.hora_inicio, values.hora_fin, ctx)
+    })
+}
+
+type FormValues = z.infer<ReturnType<typeof blockSchema>>
+
+interface BlockSheetProps {
+  open: boolean
+  /** Bloqueo que se edita; sin él, se crea uno. */
+  block?: ScheduleBlock
+  onClose: () => void
+  /** Recibe las citas afectadas, ya reducidas según el rol. */
+  onSaved: (citas: AffectedCita[]) => void
+}
+
+/** Crear o editar un día no laborable. */
+export function BlockSheet({ open, block, onClose, onSaved }: BlockSheetProps) {
+  const save = useSaveScheduleBlock()
+  return (
+    <ScheduleSheet
+      open={open}
+      title={block ? 'Editar día no laborable' : 'Nuevo día no laborable'}
+      description="Las citas ya agendadas dentro del bloqueo no se cancelan."
+      busy={save.isPending}
+      onClose={onClose}
+    >
+      <BlockForm block={block} save={save} onClose={onClose} onSaved={onSaved} />
+    </ScheduleSheet>
+  )
+}
+
+function BlockForm({
+  block,
+  save,
+  onClose,
+  onSaved,
+}: Pick<BlockSheetProps, 'block' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveScheduleBlock> }) {
+  const form = useForm<FormValues>({
+    resolver: zodResolver(blockSchema(block ? 'edit' : 'create')),
+    defaultValues: {
+      fecha_inicio: block?.fecha_inicio ?? '',
+      fecha_fin: block?.fecha_fin ?? '',
+      duracion: block && !block.dia_completo ? 'horas' : 'dia',
+      hora_inicio: block?.hora_inicio ?? '',
+      hora_fin: block?.hora_fin ?? '',
+      motivo: block?.motivo ?? '',
+    },
+  })
+  const [pending, setPending] = useState<ScheduleBlockInput | null>(null)
+  const errors = form.formState.errors
+  const porHoras = useWatch({ control: form.control, name: 'duracion' }) === 'horas'
+
+  const send = async (input: ScheduleBlockInput) => {
+    try {
+      const saved = await save.mutateAsync({ id: block?.id, input })
+      onClose()
+      onSaved(saved.citas_afectadas)
+    } catch (error) {
+      // 422: bajo cada campo. Los demás ya los avisa el toast global; el panel conserva lo escrito.
+      applyApiErrors(error, form.setError)
+    }
+  }
+
+  const submit = form.handleSubmit(async (values) => {
+    const input: ScheduleBlockInput = {
+      fecha_inicio: values.fecha_inicio,
+      fecha_fin: values.fecha_fin,
+      motivo: values.motivo.trim(),
+      ...(values.duracion === 'horas' && {
+        hora_inicio: normalizeTime(values.hora_inicio),
+        hora_fin: normalizeTime(values.hora_fin),
+      }),
+    }
+    if (block) setPending(input)
+    else await send(input)
+  })
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-1 flex-col">
+      <FieldGroup className="px-4">
+        <Field data-invalid={!!errors.fecha_inicio}>
+          <FieldLabel htmlFor="fecha_inicio">Fecha de inicio *</FieldLabel>
+          <Input
+            id="fecha_inicio"
+            type="date"
+            min={block ? undefined : todayApi()}
+            aria-invalid={!!errors.fecha_inicio}
+            {...form.register('fecha_inicio', {
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                if (!form.getValues('fecha_fin')) form.setValue('fecha_fin', event.target.value)
+              },
+            })}
+          />
+          <FieldError errors={[errors.fecha_inicio]} />
+        </Field>
+        <Field data-invalid={!!errors.fecha_fin}>
+          <FieldLabel htmlFor="fecha_fin">Fecha de fin *</FieldLabel>
+          <Input id="fecha_fin" type="date" aria-invalid={!!errors.fecha_fin} {...form.register('fecha_fin')} />
+          <FieldError errors={[errors.fecha_fin]} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="duracion">Duración *</FieldLabel>
+          <Controller
+            control={form.control}
+            name="duracion"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="duracion" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dia">Día completo</SelectItem>
+                  <SelectItem value="horas">Por horas</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+          {porHoras && <FieldDescription>Las horas aplican a cada día del rango.</FieldDescription>}
+        </Field>
+        {porHoras && (
+          <div className="grid grid-cols-2 gap-4">
+            <TimeField form={form} name="hora_inicio" other="hora_fin" label="Inicio" placeholder="15:00" />
+            <TimeField form={form} name="hora_fin" other="hora_inicio" label="Fin" placeholder="19:00" />
+          </div>
+        )}
+        <Field data-invalid={!!errors.motivo}>
+          <FieldLabel htmlFor="motivo">Motivo *</FieldLabel>
+          <Input id="motivo" aria-invalid={!!errors.motivo} {...form.register('motivo')} />
+          <FieldError errors={[errors.motivo]} />
+        </Field>
+      </FieldGroup>
+      <SheetFooter>
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+          Guardar
+        </Button>
+        <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
+          Cancelar
+        </Button>
+      </SheetFooter>
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(next) => !next && setPending(null)}
+        pending={save.isPending}
+        title="¿Guardar los cambios del día no laborable?"
+        description={<span className="block">Las citas ya agendadas dentro del bloqueo no se cancelan.</span>}
+        confirmLabel="Guardar cambios"
+        onConfirm={() => {
+          if (pending) void send(pending).finally(() => setPending(null))
+        }}
+      />
+    </form>
+  )
+}

@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
 import type { Resource } from '@/types/api'
-import type { BusinessHour } from '@/types/appointment'
+import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
 
 export const scheduleKeys = {
   all: ['schedule'] as const,
@@ -15,5 +16,38 @@ export function useBusinessHours() {
     queryKey: scheduleKeys.hours,
     queryFn: ({ signal }) => api.get<Resource<BusinessHour[]>>('/schedule/hours', { signal }).then((r) => r.data),
     networkMode: 'always',
+  })
+}
+
+/** La agenda y los horarios libres dependen del horario y de los bloqueos. */
+function useAfterScheduleChange() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: scheduleKeys.all })
+    void queryClient.invalidateQueries({ queryKey: appointmentKeys.all })
+  }
+}
+
+/** `POST` o `PUT /schedule/hours`. Sin red falla y avisa: pausado, se enviaría al reconectar. */
+export function useSaveBusinessHour() {
+  const afterChange = useAfterScheduleChange()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: ({ id, input }: { id?: number; input: BusinessHourInput }) =>
+      (id
+        ? api.put<Resource<BusinessHour>>(`/schedule/hours/${id}`, input)
+        : api.post<Resource<BusinessHour>>('/schedule/hours', input)
+      ).then((r) => r.data),
+    onSuccess: afterChange,
+  })
+}
+
+/** `DELETE /schedule/hours/{id}` */
+export function useDeleteBusinessHour() {
+  const afterChange = useAfterScheduleChange()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (id: number) => api.delete(`/schedule/hours/${id}`),
+    onSuccess: afterChange,
   })
 }

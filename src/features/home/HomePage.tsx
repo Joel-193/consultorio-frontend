@@ -1,7 +1,7 @@
 import { useAuth } from '@/auth/useAuth'
 import { AdminHome } from './AdminHome'
+import { DoctorHome } from './DoctorHome'
 import { SecretaryHome } from './SecretaryHome'
-import { TodayHeader } from './TodayHeader'
 
 /** Cada rol tiene su componente: así ninguno lanza consultas que la API le negaría. */
 export function HomePage() {
@@ -10,5 +10,5 @@ export function HomePage() {
 
   if (user.rol === 'admin') return <AdminHome user={user} />
   if (user.rol === 'secretaria') return <SecretaryHome />
-  return <TodayHeader />
+  return <DoctorHome />
 }

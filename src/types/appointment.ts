@@ -54,6 +54,13 @@ export interface BusinessHour {
   hora_fin: string
 }
 
+/** Body de `POST` y `PUT /schedule/hours`. */
+export interface BusinessHourInput {
+  dia_semana: number
+  hora_inicio: string
+  hora_fin: string
+}
+
 /** Bloqueo de agenda / día no laborable (`/schedule/blocks`). */
 export interface ScheduleBlock {
   id: number
@@ -66,6 +73,21 @@ export interface ScheduleBlock {
   registrado_por?: { id: number; nombre: string }
   created_at: string
   updated_at: string
+}
+
+/** Body de `POST` y `PUT /schedule/blocks`. Sin horas: día completo. */
+export interface ScheduleBlockInput {
+  fecha_inicio: string
+  fecha_fin: string
+  motivo: string
+  hora_inicio?: string
+  hora_fin?: string
+}
+
+/** Respuesta de `POST` y `PUT /schedule/blocks`. */
+export interface SavedBlock {
+  data: ScheduleBlock
+  citas_afectadas: Appointment[]
 }
 
 /** `GET /appointments/agenda?from=&to=` */

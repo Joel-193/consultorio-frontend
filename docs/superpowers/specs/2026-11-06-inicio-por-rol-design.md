@@ -122,3 +122,69 @@ Sin cambios. Se usan `agenda`, `history` y `status` tal como están en `API.md`.
 ## A criterio de quien implementa
 
 Detalles visuales dentro del sistema de diseño (solo clases semánticas), íconos y textos no fijados aquí.
+
+## Pendientes
+
+Puntos menores de la revisión independiente, sin corregir. Se anotaron el 2026-11-06 y ninguno impide usar Inicio.
+Salvo que se indique otra cosa, se confirmaron leyendo el código y no ejecutando los pasos.
+
+### 1. «Volver» dice «Pacientes» al llegar desde Inicio
+
+- **Qué pasa:** al entrar a la ficha pasando por una consulta, el enlace dice «Pacientes» y lleva a la tabla, no a Inicio.
+- **Causa:** `AppointmentSheet` envía a la consulta solo `{ from: '/' }`, sin `list`. `ConsultationDetailPage` pasa
+  `{ list }` vacío a la ficha, y `usePatientNav` usa `/patients` por defecto.
+- **Comprobado:** en el navegador, con API simulada, la consulta recibe `{ from: '/' }`, sin `list`. El resto, en el código.
+- **Cómo reproducirlo:**
+  1. Como médico, en Inicio, pulsar «Ver detalle» en una cita con consulta registrada.
+  2. Pulsar «Ver consulta» y luego «Ficha del paciente».
+  3. El enlace superior dice «Pacientes»; debería decir «Inicio».
+
+### 2. El error parpadea cada 60 s si no hay datos
+
+- **Qué pasa:** si la agenda nunca cargó, «No se pudo cargar la información» desaparece cada 60 s y se ven esqueletos
+  durante unos 3 s. También mueve de sitio el botón «Reintentar» mientras se intenta pulsarlo.
+- **Causa:** sin datos en caché, cada refresco automático devuelve la consulta al estado de carga hasta agotar los
+  reintentos.
+- **Comprobado:** en el navegador, con API simulada y error 500: esqueletos del segundo 60 al 62,5 y de nuevo el error en el 63.
+- **Cómo reproducirlo:**
+  1. Con la sesión iniciada como secretaria o médico, hacer que `GET /appointments/agenda` falle. Por ejemplo, detener
+     el backend o bloquear esa URL en DevTools.
+  2. Recargar Inicio y esperar a que aparezca el error.
+  3. Esperar 60 s: el error se reemplaza por esqueletos y vuelve unos 3 s después.
+
+### 3. La tarjeta sigue atrasada si el refresco falla tras un cambio correcto
+
+- **Qué pasa:** el cambio de estado se guarda y se confirma, pero la tarjeta sigue mostrando a la misma paciente hasta el
+  siguiente refresco correcto. Repetir la acción da 422 en `errors.estado`.
+- **Causa:** Inicio se actualiza volviendo a pedir la agenda, sin aplicar a los datos en caché la respuesta del `PATCH`.
+- **Cómo reproducirlo:**
+  1. Como médico, en Inicio, con una próxima paciente retrasada, bloquear solo `GET /appointments/agenda` en DevTools.
+  2. Pulsar «No asistió» y confirmar.
+  3. El cambio se confirma, pero la tarjeta sigue igual hasta quitar el bloqueo y esperar el siguiente refresco.
+
+### 4. La racha de avisos no se reinicia al cerrar sesión
+
+- **Qué pasa:** si otra persona entra en la misma pestaña el mismo día y la agenda sigue fallando, no ve el aviso global.
+  Sí ve el error o la nota dentro de la lista.
+- **Causa:** el conjunto `avisadas` de `src/lib/query-client.ts` vive fuera de la caché, y `queryClient.clear()` no lo
+  vacía. Su clave incluye la fecha, por lo que se repite durante todo el día.
+- **Cómo reproducirlo:**
+  1. Como secretaria, bloquear `GET /appointments/agenda` en DevTools. Aparece el aviso global.
+  2. Sin recargar la pestaña, cerrar sesión y entrar como médico, con el bloqueo activo.
+  3. No aparece un nuevo aviso global.
+
+### 5. Icono de alergias poco visible en tema oscuro
+
+- **Qué pasa:** el icono de advertencia casi no se distingue junto a las alergias.
+- **Causa:** usa `text-warning-foreground`, un tono muy oscuro también en tema oscuro (`oklch(0.2 0.04 70)`), sobre
+  `bg-warning/15` y la tarjeta oscura. Falta medir el contraste.
+- **Cómo reproducirlo:** con tema Oscuro, como médico, abrir Inicio con una próxima paciente que tenga alergias registradas.
+
+### 6. Estructura `dt`/`dd` de los contadores
+
+- **Qué pasa:** el HTML de los contadores no es válido y un lector de pantalla podría no asociar cada número con su
+  etiqueta. No se nota a simple vista.
+- **Causa:** en `DoctorHome`, `dt` y `dd` quedan dentro de dos `div` anidados (`Card` y `CardContent`), y `dl` solo admite
+  un nivel de `div` para agruparlos.
+- **Cómo reproducirlo:** como médico, abrir Inicio con citas e inspeccionar `Resumen de hoy` con DevTools o pasar el HTML
+  por un validador.

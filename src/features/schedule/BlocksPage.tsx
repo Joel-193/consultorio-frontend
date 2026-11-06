@@ -12,8 +12,9 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduleBlock } from '@/types/appointment'
 import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
-import { useDeleteScheduleBlock, useScheduleBlocks } from './api'
+import { agendaWindow, useDeleteScheduleBlock, useScheduleBlocks, useUpcomingAgenda } from './api'
 import { BlockSheet } from './BlockSheet'
+import { PendingAppointments } from './PendingAppointments'
 import { type AffectedCita, blockDates, blockHours } from './schedule-utils'
 
 /** `/schedule/blocks`: bloqueos vigentes y futuros. Admin y médico gestionan; la secretaria solo ve. */
@@ -21,6 +22,9 @@ export function BlocksPage() {
   const { user } = useAuth()
   const query = useScheduleBlocks()
   const gestiona = can.manageSchedule(user?.rol)
+  const veCitas = can.viewAgenda(user?.rol)
+  const agenda = useUpcomingAgenda(veCitas)
+  const { hoy, hasta } = agendaWindow()
   const [sheet, setSheet] = useState<{ block?: ScheduleBlock } | null>(null)
   const [afectadas, setAfectadas] = useState<AffectedCita[] | null>(null)
 
@@ -46,7 +50,7 @@ export function BlocksPage() {
             ) : (
               <ul aria-label="Días no laborables" className="divide-y divide-border">
                 {query.data.map((block) => (
-                  <li key={block.id} className="py-3 first:pt-0 last:pb-0">
+                  <li key={block.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-0.5">
                         <p className="font-medium break-words">{block.motivo}</p>
@@ -61,6 +65,7 @@ export function BlocksPage() {
                         </span>
                       )}
                     </div>
+                    {veCitas && <PendingAppointments block={block} query={agenda} hoy={hoy} hasta={hasta} />}
                   </li>
                 ))}
               </ul>

@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/useAuth'
 import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
+import { addDaysApi, todayApi } from '@/lib/dates'
 import type { Resource } from '@/types/api'
 import type {
+  Agenda,
   BusinessHour,
   BusinessHourInput,
   SavedBlock,
@@ -96,5 +98,31 @@ export function useDeleteScheduleBlock() {
     networkMode: 'always',
     mutationFn: (id: number) => api.delete(`/schedule/blocks/${id}`),
     onSuccess: afterChange,
+  })
+}
+
+/** Máximo de días que admite `GET /appointments/agenda`. */
+const VENTANA_AGENDA = 62
+
+/** Rango que cubre la revisión de citas por reprogramar. */
+export function agendaWindow() {
+  const hoy = todayApi()
+  return { hoy, hasta: addDaysApi(hoy, VENTANA_AGENDA) }
+}
+
+/**
+ * Agenda de la ventana, para las citas por reprogramar. Usa la clave de `appointmentKeys` para que reprogramar la
+ * invalide. `meta.silent`: su error se muestra junto a cada bloqueo.
+ */
+export function useUpcomingAgenda(enabled: boolean) {
+  const { hoy, hasta } = agendaWindow()
+  return useQuery<Agenda>({
+    queryKey: appointmentKeys.agenda(hoy, hasta),
+    queryFn: ({ signal }) =>
+      api.get<Resource<Agenda>>('/appointments/agenda', { query: { from: hoy, to: hasta }, signal }).then((r) => r.data),
+    enabled,
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+    meta: { silent: true },
   })
 }

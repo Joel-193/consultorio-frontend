@@ -17,7 +17,7 @@ import { PatientForm } from './PatientForm'
 /** `/patients/new` (solo secretaria). */
 export function PatientCreatePage() {
   const navigate = useNavigate()
-  const { list } = usePatientNav()
+  const { list, listLabel } = usePatientNav()
   const create = useCreatePatient()
   const restore = useRestorePatient()
   // Cédula de un paciente eliminado: la API envía su id solo si el usuario puede restaurarlo.
@@ -38,7 +38,7 @@ export function PatientCreatePage() {
   return (
     <div className="mx-auto w-full max-w-4xl">
       <PageHeader
-        back={<BackLink to={list} label="Pacientes" />}
+        back={<BackLink to={list} label={listLabel} />}
         title="Nuevo paciente"
         description="Registre los datos básicos del paciente."
       />

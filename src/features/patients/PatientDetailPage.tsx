@@ -36,8 +36,8 @@ export function PatientDetailPage() {
   const tabParam = params.get('tab') as Tab | null
   const tab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'datos'
   const query = usePatient(id)
-  const { list } = usePatientNav()
-  const back = <BackLink to={list} label="Pacientes" />
+  const { list, listLabel } = usePatientNav()
+  const back = <BackLink to={list} label={listLabel} />
 
   if (query.isLoading) {
     return (

@@ -44,7 +44,7 @@ interface AppointmentSheetProps {
   onClose: () => void
   /** Duración de la cita en minutos (para mostrar la hora de fin). */
   duration?: number
-  /** URL a la que vuelve el formulario de reprogramación. */
+  /** URL a la que vuelven la reprogramación, la consulta y la ficha. */
   from: string
 }
 
@@ -210,7 +210,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
         {/* La ficha de un paciente eliminado solo la ve el médico (secretaria: 404). */}
         {(!p.deleted_at || medico) && (
           <Button variant="ghost" asChild>
-            <Link to={`/patients/${p.id}`}>
+            <Link to={`/patients/${p.id}`} state={{ list: from }}>
               <UserIcon />
               Ver ficha del paciente
             </Link>

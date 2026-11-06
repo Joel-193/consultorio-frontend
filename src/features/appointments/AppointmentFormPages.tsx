@@ -17,7 +17,7 @@ const TIME_RE = /^\d{2}:\d{2}$/
 export function AppointmentCreatePage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { from, fromList } = useAppointmentNav()
+  const { from, backLabel } = useAppointmentNav()
   const create = useCreateAppointment()
 
   const fecha = params.get('fecha') ?? ''
@@ -27,7 +27,7 @@ export function AppointmentCreatePage() {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader
-        back={<BackLink to={from} label={fromList ? 'Listado de citas' : 'Agenda'} />}
+        back={<BackLink to={from} label={backLabel} />}
         title="Nueva cita"
         description="Elija el paciente, la fecha y uno de los horarios libres."
       />
@@ -53,7 +53,7 @@ export function AppointmentCreatePage() {
 export function AppointmentEditPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
-  const { from, fromList } = useAppointmentNav()
+  const { from, backLabel } = useAppointmentNav()
   const query = useAppointment(Number.isInteger(id) && id > 0 ? id : null)
   const reschedule = useRescheduleAppointment()
   const cita = query.data
@@ -61,7 +61,7 @@ export function AppointmentEditPage() {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader
-        back={<BackLink to={from} label={fromList ? 'Listado de citas' : 'Agenda'} />}
+        back={<BackLink to={from} label={backLabel} />}
         title="Reprogramar cita"
         description={cita ? `${cita.patient.nombre_completo} · ${formatDate(cita.fecha)} ${cita.hora}` : undefined}
       />

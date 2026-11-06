@@ -17,6 +17,22 @@ export function useMedicalHistory(patientId: number, enabled = true) {
   })
 }
 
+/**
+ * Historia para datos que el médico usa al atender (alergias en Inicio): se refresca como la agenda de hoy,
+ * también sin red para que el fallo se vea. Sin aviso global: quien la usa muestra el error junto al dato.
+ */
+export function useLiveMedicalHistory(patientId: number) {
+  return useQuery({
+    queryKey: historyKeys.detail(patientId),
+    queryFn: ({ signal }) =>
+      api.get<Resource<MedicalHistory>>(`/patients/${patientId}/history`, { signal }).then((r) => r.data),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    networkMode: 'always',
+    meta: { silent: true },
+  })
+}
+
 /** `PUT /patients/{id}/history`: crea o actualiza (404 si el paciente está eliminado). */
 export function useUpdateMedicalHistory(patientId: number) {
   const queryClient = useQueryClient()

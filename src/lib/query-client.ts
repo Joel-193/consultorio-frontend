@@ -21,6 +21,8 @@ const avisadas = new Set<string>()
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
+      // `meta.silent`: la pantalla muestra el error junto al dato.
+      if (query.meta?.silent) return
       if (query.meta?.notifyOnce) {
         if (avisadas.has(query.queryHash)) return
         avisadas.add(query.queryHash)

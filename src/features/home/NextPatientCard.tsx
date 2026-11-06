@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeletedPatientBadge } from '@/features/appointments/status'
-import { useMedicalHistory } from '@/features/medical-history/api'
+import { useLiveMedicalHistory } from '@/features/medical-history/api'
 import { nowInZone } from '@/lib/dates'
 import type { Appointment } from '@/types/appointment'
 
@@ -77,31 +77,37 @@ export function NextPatientCard({ cita, onNoShow }: NextPatientCardProps) {
   )
 }
 
-/** Un error nunca debe parecer ausencia de alergias: cada estado tiene su propio texto. */
+/**
+ * Un error nunca debe parecer ausencia de alergias: «Sin alergias registradas» solo se afirma con la última
+ * respuesta correcta. Si el refresco falla, se conservan las alergias conocidas junto a la advertencia.
+ */
 function Allergies({ patientId }: { patientId: number }) {
-  const history = useMedicalHistory(patientId)
+  const history = useLiveMedicalHistory(patientId)
   const alergias = history.data?.alergias?.trim()
+  // `failureCount`: desde el primer fallo, sin esperar a que terminen los reintentos.
+  const fallo = history.isError || history.failureCount > 0
 
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground uppercase">Alergias</p>
-      {history.data ? (
-        alergias ? (
-          <p className="flex items-start gap-2 rounded-md bg-warning/15 p-2 font-medium">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
-            <span className="min-w-0 break-words whitespace-pre-line">{alergias}</span>
-          </p>
-        ) : (
-          <p className="text-muted-foreground">Sin alergias registradas</p>
-        )
-      ) : history.isError ? (
+      {alergias && (
+        <p className="flex items-start gap-2 rounded-md bg-warning/15 p-2 font-medium">
+          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+          <span className="min-w-0 break-words whitespace-pre-line">{alergias}</span>
+        </p>
+      )}
+      {fallo ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-destructive/10 p-2">
-          <p className="font-medium text-destructive">No se pudieron cargar las alergias</p>
+          <p className="font-medium text-destructive">
+            {alergias ? 'No se pudieron actualizar las alergias' : 'No se pudieron cargar las alergias'}
+          </p>
           <Button variant="outline" size="sm" onClick={() => void history.refetch()}>
             <RotateCwIcon />
             Reintentar
           </Button>
         </div>
+      ) : history.data ? (
+        !alergias && <p className="text-muted-foreground">Sin alergias registradas</p>
       ) : (
         <Skeleton className="h-6 w-48" />
       )}

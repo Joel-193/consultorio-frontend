@@ -56,6 +56,8 @@ consultas ajenas.
   - Vacías o historia con `id: null`: «Sin alergias registradas», nunca «No tiene».
   - Cargando: esqueleto.
   - Error: «No se pudieron cargar las alergias» y «Reintentar». Un error nunca debe parecer ausencia de alergias.
+  - Se refrescan igual que la agenda. Si el refresco falla y había alergias conocidas, se muestran junto a «No se
+    pudieron actualizar las alergias». Este error se muestra junto al dato, sin aviso global.
   - Las alergias de una paciente no se muestran mientras carga la siguiente.
 - **Citas de hoy:** hora, paciente, estado y «Ver detalle» (abre `AppointmentSheet`).
 
@@ -96,6 +98,8 @@ Saludo y tarjetas con enlace a Usuarios, Horario de atención y Días no laborab
 ### Refrescos que fallan
 
 - El aviso global de error se muestra **una sola vez** por racha de fallos, no cada minuto.
+- Sin red, la agenda, las alergias y el cambio de estado **fallan de inmediato** (`networkMode: 'always'`) en lugar de
+  pausarse en silencio. Un cambio de estado sin red no se envía después: se avisa y hay que repetirlo.
 - Mientras los refrescos sigan fallando, la lista conserva los datos y muestra una nota discreta:
   «Sin conexión · datos de las HH:MM». Si responde el servidor con error (5xx), dice «No se pudo actualizar · datos de
   las HH:MM», porque sí hay conexión. HH:MM es la hora del último refresco correcto, en la zona del consultorio.

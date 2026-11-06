@@ -110,8 +110,8 @@ function HourForm({
           <FieldError errors={[errors.dia_semana]} />
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <TimeField form={form} name="hora_inicio" other="hora_fin" label="Inicio" placeholder="09:00" />
-          <TimeField form={form} name="hora_fin" other="hora_inicio" label="Fin" placeholder="13:00" />
+          <TimeField form={form} name="hora_inicio" other="hora_fin" label="Inicio" />
+          <TimeField form={form} name="hora_fin" other="hora_inicio" label="Fin" />
         </div>
       </FieldGroup>
       <SheetFooter>

@@ -84,7 +84,7 @@ export function App() {
             <Route path="/schedule/blocks" element={<BlocksPage />} />
           </Route>
 
-          {['/users'].map(moduleRoute)}
+          {moduleRoute('/users')}
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

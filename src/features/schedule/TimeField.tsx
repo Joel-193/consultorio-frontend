@@ -9,11 +9,10 @@ interface TimeFieldProps<T extends FieldValues> {
   /** Campo que se vuelve a validar al cambiar este, porque su error depende de ambos. */
   other: FieldPath<T>
   label: string
-  placeholder: string
 }
 
 /** Hora `HH:mm` como texto: `type="time"` puede mostrar AM/PM según el sistema, y la interfaz es de 24 h. */
-export function TimeField<T extends FieldValues>({ form, name, other, label, placeholder }: TimeFieldProps<T>) {
+export function TimeField<T extends FieldValues>({ form, name, other, label }: TimeFieldProps<T>) {
   const error = form.formState.errors[name]
   return (
     <Field data-invalid={!!error}>
@@ -21,7 +20,7 @@ export function TimeField<T extends FieldValues>({ form, name, other, label, pla
       <Input
         id={name}
         autoComplete="off"
-        placeholder={placeholder}
+        placeholder="HH:mm"
         aria-invalid={!!error}
         className="tabular-nums"
         {...form.register(name, {

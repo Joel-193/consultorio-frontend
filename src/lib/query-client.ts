@@ -12,8 +12,27 @@ function notifyError(error: unknown) {
   toast.error(error.message, { id: `api-error-${error.status}` })
 }
 
+/**
+ * Consultas con `meta.notifyOnce` que ya avisaron en la racha de fallos actual. Evita repetir el aviso
+ * en cada refresco automático; un refresco correcto termina la racha.
+ */
+const avisadas = new Set<string>()
+
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: notifyError }),
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      // `meta.silent`: la pantalla muestra el error junto al dato.
+      if (query.meta?.silent) return
+      if (query.meta?.notifyOnce) {
+        if (avisadas.has(query.queryHash)) return
+        avisadas.add(query.queryHash)
+      }
+      notifyError(error)
+    },
+    onSuccess: (_data, query) => {
+      avisadas.delete(query.queryHash)
+    },
+  }),
   mutationCache: new MutationCache({
     // `meta.handledStatuses`: códigos que la propia pantalla muestra (p. ej. 409 al eliminar un paciente).
     onError: (error, _variables, _context, mutation) => {

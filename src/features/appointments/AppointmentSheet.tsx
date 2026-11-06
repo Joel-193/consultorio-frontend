@@ -1,42 +1,28 @@
 import {
   CalendarClockIcon,
-  CalendarXIcon,
-  CircleCheckIcon,
   ClipboardPlusIcon,
   ClockIcon,
   FileTextIcon,
   IdCardIcon,
   PhoneIcon,
   UserIcon,
-  UserXIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { toast } from 'sonner'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
-import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { addMinutesToTime } from './agenda-utils'
 import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
-import type { Appointment, StatusInput } from '@/types/appointment'
-import { useAppointment, useChangeAppointmentStatus } from './api'
+import type { Appointment } from '@/types/appointment'
+import { useAppointment } from './api'
+import { AppointmentStatusDialog } from './AppointmentStatusDialog'
 import { AppointmentStatusBadge, DeletedPatientBadge } from './status'
-
-type NuevoEstado = StatusInput['estado']
-
-const ACCIONES: Record<NuevoEstado, { label: string; title: string; icon: LucideIcon; done: string }> = {
-  atendida: { label: 'Atendida', title: '¿Marcar la cita como atendida?', icon: CircleCheckIcon, done: 'Cita marcada como atendida.' },
-  no_asistio: { label: 'No asistió', title: '¿Marcar que el paciente no asistió?', icon: UserXIcon, done: 'Cita marcada como «no asistió».' },
-  cancelada: { label: 'Cancelar cita', title: '¿Cancelar la cita?', icon: CalendarXIcon, done: 'Cita cancelada.' },
-}
+import { ACCIONES, type NuevoEstado } from './status-actions'
 
 interface AppointmentSheetProps {
   /** Cita que se abrió (del calendario o del listado); null = cerrado. */
@@ -44,7 +30,7 @@ interface AppointmentSheetProps {
   onClose: () => void
   /** Duración de la cita en minutos (para mostrar la hora de fin). */
   duration?: number
-  /** URL a la que vuelve el formulario de reprogramación. */
+  /** URL a la que vuelven la reprogramación, la consulta y la ficha. */
   from: string
 }
 
@@ -67,11 +53,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
   const { user } = useAuth()
   const query = useAppointment(initial.id)
   const cita = query.data ?? initial
-  const changeStatus = useChangeAppointmentStatus()
-
   const [pending, setPending] = useState<NuevoEstado | null>(null)
-  const [observaciones, setObservaciones] = useState('')
-  const [error, setError] = useState<string>()
 
   const p = cita.patient
   const programada = cita.estado === 'programada'
@@ -88,30 +70,6 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
   const consultaId = medico ? cita.consultation_id : null
   const canRegister =
     medico && !consultaId && can.editClinical(user?.rol, p) && yaLlego && (programada || cita.estado === 'atendida')
-
-  const open = (estado: NuevoEstado) => {
-    setObservaciones(cita.observaciones ?? '')
-    setError(undefined)
-    setPending(estado)
-  }
-
-  const confirm = async () => {
-    if (!pending) return
-    try {
-      await changeStatus.mutateAsync({
-        id: cita.id,
-        input: { estado: pending, observaciones: observaciones.trim() || null },
-      })
-      toast.success(ACCIONES[pending].done)
-      setPending(null)
-    } catch (e) {
-      if (e instanceof ApiError && e.isValidation) {
-        setError(e.fieldError('estado') ?? e.fieldError('observaciones') ?? e.message)
-      } else {
-        setPending(null)
-      }
-    }
-  }
 
   return (
     <>
@@ -190,7 +148,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
                     // Con un número impar de botones, "Cancelar cita" ocupa la fila completa.
                     estado === 'cancelada' && estados.length % 2 === 1 && 'col-span-2',
                   )}
-                  onClick={() => open(estado)}
+                  onClick={() => setPending(estado)}
                 >
                   <Icon />
                   {label}
@@ -210,7 +168,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
         {/* La ficha de un paciente eliminado solo la ve el médico (secretaria: 404). */}
         {(!p.deleted_at || medico) && (
           <Button variant="ghost" asChild>
-            <Link to={`/patients/${p.id}`}>
+            <Link to={`/patients/${p.id}`} state={{ list: from }}>
               <UserIcon />
               Ver ficha del paciente
             </Link>
@@ -218,36 +176,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
         )}
       </SheetFooter>
 
-      <ConfirmDialog
-        open={pending !== null}
-        onOpenChange={(next) => !next && setPending(null)}
-        pending={changeStatus.isPending}
-        onConfirm={() => void confirm()}
-        tone={pending === 'cancelada' ? 'destructive' : 'default'}
-        confirmLabel={pending ? ACCIONES[pending].label : ''}
-        cancelLabel="Volver"
-        title={pending ? ACCIONES[pending].title : ''}
-        description={
-          <>
-            <p>
-              Cita de <strong className="text-foreground">{p.nombre_completo}</strong> del{' '}
-              {formatDateLong(cita.fecha)} a las {cita.hora}.
-              {pending === 'cancelada' && ' La cita no se borra: queda registrada como cancelada y libera el horario.'}
-            </p>
-            <Field data-invalid={!!error} className="text-left">
-              <FieldLabel htmlFor="observaciones-estado">Observaciones (opcional)</FieldLabel>
-              <Textarea
-                id="observaciones-estado"
-                value={observaciones}
-                maxLength={1000}
-                onChange={(e) => setObservaciones(e.target.value)}
-                aria-invalid={!!error}
-              />
-              <FieldError>{error}</FieldError>
-            </Field>
-          </>
-        }
-      />
+      <AppointmentStatusDialog appointment={cita} estado={pending} onClose={() => setPending(null)} />
     </>
   )
 }

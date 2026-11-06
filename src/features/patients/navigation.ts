@@ -7,7 +7,7 @@ import { useLocation } from 'react-router'
 export interface PatientNavState {
   /** Pantalla a la que se vuelve al cancelar o guardar. */
   from?: string
-  /** URL de la tabla, con su página, filtros y orden. */
+  /** URL de la tabla, con su página, filtros y orden, o `/` si se llegó desde Inicio. */
   list?: string
 }
 
@@ -15,5 +15,6 @@ const safe = (value?: string) => (value?.startsWith('/patients') ? value : undef
 
 export function usePatientNav() {
   const state = (useLocation().state ?? {}) as PatientNavState
-  return { from: safe(state.from), list: safe(state.list) ?? '/patients' }
+  const list = state.list === '/' ? '/' : (safe(state.list) ?? '/patients')
+  return { from: safe(state.from), list, listLabel: list === '/' ? 'Inicio' : 'Pacientes' }
 }

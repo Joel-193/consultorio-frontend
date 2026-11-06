@@ -22,6 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+/.codegraph
 
 # Environment
 .env
@@ -31,3 +32,6 @@ dist-ssr
 
 # Capturas y registros de Playwright MCP
 .playwright-mcp/
+
+# Pruebas locales de Playwright (scripts y su propia instalación, no se suben)
+/e2e-local/

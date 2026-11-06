@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { todayApi } from '@/lib/dates'
 import type { Paginated, Resource } from '@/types/api'
 import type {
   Agenda,
@@ -41,6 +42,29 @@ export function useAgenda(range: { from: string; to: string } | null) {
     enabled: range !== null,
     placeholderData: keepPreviousData,
   })
+}
+
+/**
+ * Agenda de hoy para Inicio. Se refresca cada 60 s con la pestaña visible (en pausa si está oculta,
+ * el valor por defecto de `refetchIntervalInBackground`) y al volver a ella.
+ * `networkMode: 'always'`: sin red debe fallar y avisarse; por defecto TanStack se pausaría en silencio.
+ */
+export function useTodayAgenda() {
+  const hoy = todayApi()
+  const query = useQuery<Agenda>({
+    queryKey: appointmentKeys.agenda(hoy, hoy),
+    queryFn: ({ signal }) =>
+      api.get<Resource<Agenda>>('/appointments/agenda', { query: { from: hoy, to: hoy }, signal }).then((r) => r.data),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    networkMode: 'always',
+    meta: { notifyOnce: true },
+  })
+  // TanStack solo vuelve a renderizar por las propiedades leídas. Sin leer estas dos, un refresco sin datos
+  // nuevos no actualizaría «Retrasada» ni el cambio de día.
+  void query.dataUpdatedAt
+  void query.errorUpdatedAt
+  return query
 }
 
 /** `GET /appointments` (RF17), filtrado y paginado en el servidor. */
@@ -115,6 +139,8 @@ export function useRescheduleAppointment() {
 export function useChangeAppointmentStatus() {
   const afterChange = useAfterChange()
   return useMutation({
+    // Sin red debe fallar y avisarse. Pausada dejaría el diálogo bloqueado y enviaría el cambio al reconectar.
+    networkMode: 'always',
     mutationFn: ({ id, input }: { id: number; input: StatusInput }) =>
       api.patch<Resource<Appointment>>(`/appointments/${id}/status`, input).then((r) => r.data),
     onSuccess: (appointment) => afterChange(appointment),

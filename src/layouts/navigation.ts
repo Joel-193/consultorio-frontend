@@ -13,6 +13,8 @@ import type { Rol } from '@/types/user'
 export interface NavItem {
   to: string
   label: string
+  /** Texto de la tarjeta en el Inicio del administrador. */
+  description?: string
   icon: LucideIcon
   /** Roles que ven la opción y pueden entrar a la ruta (tabla de permisos de API.md). */
   roles: Rol[]
@@ -24,9 +26,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Inicio', icon: HouseIcon, roles: TODOS },
   { to: '/patients', label: 'Pacientes', icon: UsersIcon, roles: ['medico', 'secretaria'] },
   { to: '/appointments', label: 'Agenda', icon: CalendarDaysIcon, roles: ['medico', 'secretaria'] },
-  { to: '/schedule/hours', label: 'Horario de atención', icon: ClockIcon, roles: TODOS },
-  { to: '/schedule/blocks', label: 'Días no laborables', icon: CalendarOffIcon, roles: TODOS },
-  { to: '/users', label: 'Usuarios', icon: UserCogIcon, roles: ['admin'] },
+  { to: '/schedule/hours', label: 'Horario de atención', description: 'Defina los turnos de cada día.', icon: ClockIcon, roles: TODOS },
+  { to: '/schedule/blocks', label: 'Días no laborables', description: 'Registre feriados y otros días sin atención.', icon: CalendarOffIcon, roles: TODOS },
+  { to: '/users', label: 'Usuarios', description: 'Cree y administre las cuentas del personal.', icon: UserCogIcon, roles: ['admin'] },
 ]
 
 export const navItem = (to: string) => NAV_ITEMS.find((item) => item.to === to)!

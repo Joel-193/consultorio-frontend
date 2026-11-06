@@ -55,6 +55,12 @@ export function zonedDate(date: Date) {
   return `${parts.year}-${parts.month}-${parts.day}`
 }
 
+/** Hora `HH:mm` de un instante, vista en la zona del consultorio. */
+export function zonedTime(date: Date) {
+  const parts = Object.fromEntries(zonedFormatter.formatToParts(date).map((p) => [p.type, p.value]))
+  return `${parts.hour}:${parts.minute}`
+}
+
 /** Hoy en `yyyy-MM-dd`, en la zona del consultorio. */
 export const todayApi = () => nowInZone().date
 

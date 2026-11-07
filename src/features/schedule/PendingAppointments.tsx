@@ -1,4 +1,3 @@
-import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronDownIcon, RotateCwIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -9,29 +8,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DeletedPatientBadge } from '@/features/appointments/status'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import type { Agenda, ScheduleBlock } from '@/types/appointment'
-import { blockCoverage, pendingForBlock } from './schedule-utils'
+import type { ScheduleBlock } from '@/types/appointment'
+import { useAffectedAppointments } from './api'
 
-interface PendingAppointmentsProps {
-  block: ScheduleBlock
-  query: UseQueryResult<Agenda>
-  /** Ventana que cubre la agenda (`yyyy-MM-dd`). */
-  hoy: string
-  hasta: string
-}
-
-/**
- * Citas por reprogramar de un bloqueo. Solo afirma que no hay citas en el rango que de verdad revisó:
- * un error, o una parte del bloqueo fuera de la ventana, nunca parece un cero.
- */
-export function PendingAppointments({ block, query, hoy, hasta }: PendingAppointmentsProps) {
+/** Citas por reprogramar de un bloqueo. Un error nunca parece un cero. */
+export function PendingAppointments({ block }: { block: ScheduleBlock }) {
   const { user } = useAuth()
+  const query = useAffectedAppointments(block.id)
   const [abierta, setAbierta] = useState(false)
-  const coverage = blockCoverage(block, hasta)
 
-  if (coverage === 'ninguna') {
-    return <p className="text-sm text-muted-foreground">Citas sin revisar: faltan más de 62 días</p>
-  }
   // El error manda sobre `data`, y desde el primer fallo: un dato viejo no debe parecer «sin citas».
   if (query.isError || query.failureCount > 0) {
     return (
@@ -46,29 +31,17 @@ export function PendingAppointments({ block, query, hoy, hasta }: PendingAppoint
   }
   if (!query.data) return <Skeleton className="h-5 w-48" />
 
-  const citas = pendingForBlock(block, query.data)
-  const rango = [
-    block.fecha_inicio < hoy && 'desde hoy',
-    coverage === 'parcial' && `hasta el ${formatDate(hasta)}`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  if (citas.length === 0) {
-    return <p className="text-sm text-muted-foreground">{rango ? `Sin citas ${rango}` : 'Sin citas por reprogramar'}</p>
-  }
+  const citas = query.data
+  if (citas.length === 0) return <p className="text-sm text-muted-foreground">Sin citas por reprogramar</p>
 
   const reprograma = can.manageAppointments(user?.rol)
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Button variant="outline" size="sm" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
-          {citas.length === 1 ? '1 cita por reprogramar' : `${citas.length} citas por reprogramar`}
-          <ChevronDownIcon className={cn('transition-transform', abierta && 'rotate-180')} />
-        </Button>
-        {rango && <p className="text-xs text-muted-foreground">revisado {rango}</p>}
-      </div>
+      <Button variant="outline" size="sm" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
+        {citas.length === 1 ? '1 cita por reprogramar' : `${citas.length} citas por reprogramar`}
+        <ChevronDownIcon className={cn('transition-transform', abierta && 'rotate-180')} />
+      </Button>
       {abierta && (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {citas.map((cita) => (

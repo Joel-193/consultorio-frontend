@@ -29,6 +29,8 @@ export const appointmentKeys = {
   list: (params: AppointmentListParams) => ['appointments', 'list', params] as const,
   detail: (id: number) => ['appointments', 'detail', id] as const,
   slots: (date: string) => ['appointments', 'slots', date] as const,
+  /** Citas pendientes dentro de un bloqueo: bajo `all`, para refrescarse al cambiar o reprogramar una cita. */
+  blockAffected: (blockId: number) => ['appointments', 'block-affected', blockId] as const,
 }
 
 /** `GET /appointments/agenda` del rango visible del calendario (máx. 62 días). */

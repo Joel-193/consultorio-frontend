@@ -184,7 +184,7 @@ Se recomienda la opción 1.
 - Actualizar `API.md` (Appointment) y avisar en `cambios-para-frontend.md`.
 
 ## 2026-11-06 - `citas_afectadas` envía al admin datos de pacientes y citas
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-06, commit backend `be5154a`)
 **Detectado en:** Días no laborables (RF27)
 
 ### Problema
@@ -206,7 +206,7 @@ Filtrar por rol en `ScheduleBlockController::withAffectedAppointments`, agregar 
 frontend no debería necesitar cambios con A, porque ya reduce cada cita a `id`, `fecha` y `hora` para el admin.
 
 ## 2026-11-06 - Editar o eliminar un turno no informa qué citas quedan fuera del horario
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-06, commit backend `7eaf70f`)
 **Detectado en:** Horario de atención (RF26)
 
 ### Problema
@@ -227,7 +227,7 @@ Reutilizar la lógica de `AgendaService`, aplicar el mismo filtrado por rol de l
 actualizar `API.md`. El frontend mostraría el aviso que ya existe para los bloqueos.
 
 ## 2026-11-06 - Consultar las citas afectadas de un bloqueo ya guardado
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-06, commit backend `0ee5dc0`)
 **Detectado en:** Días no laborables, citas por reprogramar (RF27)
 
 ### Problema
@@ -246,3 +246,25 @@ mostrarle las citas pendientes, el frontend pide la agenda de los próximos 62 d
 ### Al implementarlo
 Reutilizar `affectedAppointments`, definir permisos por rol, agregar tests y actualizar `API.md`. El frontend reemplazaría
 `pendingForBlock` y `useUpcomingAgenda`.
+
+## 2026-11-06 - La secretaria no tiene una lista de citas que quedaron fuera del horario
+**Estado:** Pendiente
+**Detectado en:** Horario de atención (RF26)
+
+### Problema
+Al editar o eliminar un turno, `citas_afectadas` solo llega a quien hace el cambio (admin o médico), en un aviso que
+desaparece al cerrarse. Solo la secretaria puede reprogramar, y no tiene dónde consultar esas citas: en los bloqueos existe
+`affected-appointments`, pero el turno ya cambió y nada lo registra. El aviso le pide a quien hizo el cambio que le avise
+fuera del sistema. Si no lo hace, una paciente puede llegar a una hora sin atención.
+
+### Opciones
+- **A (recomendada): agregar `GET /appointments/out-of-hours` para secretaria y médico**, con las citas `programada` y no
+  terminadas que no caben en el horario actual. Sale del estado actual, así que no hace falta guardar nada nuevo.
+  Desventaja: otro endpoint y una lista más en el frontend.
+- **B: filtro `fuera_de_horario=1` en `GET /appointments`.** Reutiliza el listado y su paginación. Desventaja: la condición
+  es más costosa de expresar como filtro.
+- **C: dejarlo así.** Sin cambios. Desventaja: depende de que alguien avise a la secretaria.
+
+### Al implementarlo
+Reutilizar la regla de `appointmentsLeftOutOfHours`, agregar tests por rol y actualizar `API.md`. El frontend mostraría la
+lista en Horario de atención, con «Reprogramar» para la secretaria.

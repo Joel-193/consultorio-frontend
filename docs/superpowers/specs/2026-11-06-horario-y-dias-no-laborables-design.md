@@ -61,8 +61,9 @@ aviso al guardar, la secretaria ve qué citas tiene pendientes.
 - **Formulario en panel:** Día, Inicio y Fin.
 - **Editar:** pide confirmación antes de enviar; si se cancela, conserva lo escrito.
 - **Eliminar:** la confirmación indica día y horas. Dice que las citas ya agendadas no se cancelan.
-- **Editar o eliminar turnos:** la API no informa qué citas quedan fuera del horario. El texto de confirmación lo advierte:
-  «Revise la Agenda: las citas ya agendadas no cambian». Queda como recomendación para el backend.
+- **Editar o eliminar turnos:** la confirmación dice «Las citas ya agendadas no se cancelan. Si alguna queda fuera del
+  horario, se le avisará.». Si la API informa citas fuera del horario, se muestra el aviso de `citas_afectadas`, con el
+  título «Turno actualizado» o «Turno eliminado» y el texto «quedaron fuera del horario».
 
 ## Días no laborables (`/schedule/blocks`)
 
@@ -117,27 +118,18 @@ Después de crear o editar:
 
 ## Citas por reprogramar
 
-Visible para secretaria y médico. El médico también la ve porque ya puede leer la agenda y así no pierde la lista al
-cerrar el aviso (decisión de diseño, no pedida).
+Visible para secretaria y médico. El médico también la ve porque así no pierde la lista al cerrar el aviso.
 
-- **Fuente:** una sola llamada a `GET /appointments/agenda` desde hoy hasta hoy + 62 días, el máximo que admite la API.
-- **Regla, igual a `AgendaService::affectedAppointments`:**
-  - Solo estado `programada`. Las citas atendidas, canceladas o marcadas «No asistió» nunca cuentan, aunque sean de hoy.
-  - Fecha dentro del bloqueo.
-  - Día completo, o `hora < hora_fin` y `hora_inicio < hora + duracion_cita`.
-- **Citas de hoy cuya hora ya pasó:** se cuentan solo si siguen pendientes (`programada`), como hace la API, porque se
-  pueden reprogramar a una hora futura.
+- **Fuente:** `GET /schedule/blocks/{id}/affected-appointments`, una llamada por bloqueo al cargar la pantalla, porque la
+  lista muestra cuántas citas tiene cada uno. Sin límite de fechas y con la misma regla que `citas_afectadas`.
+- **Regla, solo en el backend:** cita `programada` y aún no terminada, en la zona del consultorio. Una cita en curso
+  todavía cuenta. Las atendidas, canceladas, marcadas «No asistió» o ya terminadas no cuentan.
 
 | Situación | Se muestra |
 |---|---|
 | Cargando | Esqueleto |
-| Bloqueo cubierto por la ventana, sin citas | «Sin citas por reprogramar» |
-| Bloqueo cubierto, con citas | Botón «N citas por reprogramar», que despliega la lista |
-| Bloqueo parcialmente cubierto, sin citas | «Sin citas hasta el dd/MM/yyyy» |
-| Bloqueo parcialmente cubierto, con citas | Botón «N citas por reprogramar» y la nota «revisado hasta el dd/MM/yyyy» |
-| Bloqueo fuera de la ventana | «Citas sin revisar: faltan más de 62 días» |
-| Bloqueo que empezó antes de hoy, sin citas | «Sin citas desde hoy» (o «Sin citas desde hoy hasta el dd/MM/yyyy» si además es parcial) |
-| Bloqueo que empezó antes de hoy, con citas | Botón «N citas por reprogramar» y la nota «revisado desde hoy» (y «hasta el dd/MM/yyyy» si es parcial) |
+| Sin citas | «Sin citas por reprogramar» |
+| Con citas | Botón «N citas por reprogramar», que despliega la lista |
 | Error | «No se pudieron revisar las citas» y «Reintentar». Un error **nunca** parece un cero |
 
 Cada cita de la lista:
@@ -176,12 +168,11 @@ Se mantienen estas reglas: filas no clicables, acciones con `TableActionButton` 
 
 ## Backend
 
-Sin cambios. Se anotan tres recomendaciones en `.claude/docs/recomendaciones-para-backend.md`:
+Las tres recomendaciones se aplicaron el 2026-11-06 (backend `be5154a`, `7eaf70f` y `0ee5dc0`):
 
-1. `citas_afectadas` envía al admin datos de pacientes y citas que la tabla de permisos no le da.
-2. Editar o eliminar un turno no informa qué citas quedan fuera del horario.
-3. No hay forma de consultar las citas afectadas de un bloqueo: obliga a repetir la regla en el frontend y limita la
-   revisión a 62 días.
+1. `citas_afectadas` llega al admin solo con `id`, `fecha` y `hora`. El frontend las sigue reduciendo al recibirlas.
+2. `PUT` y `DELETE /schedule/hours/{id}` informan las citas que quedan fuera del horario. `DELETE` responde 200.
+3. `GET /schedule/blocks/{id}/affected-appointments` reemplaza el cálculo en el frontend y su ventana de 62 días.
 
 ## Pruebas
 
@@ -196,7 +187,8 @@ Propuestas durante el diseño y aprobadas por el usuario el 2026-11-06:
 
 - **Horas como texto `HH:mm`, no `type="time"`:** ese control puede mostrar AM/PM según el sistema, y la interfaz exige 24 h.
 - **Citas por reprogramar también para el médico.**
-- **Citas de hoy cuya hora ya pasó:** se cuentan solo si siguen pendientes (`programada`).
+- **Citas de hoy cuya hora ya pasó:** aprobado que contaran si seguían `programada`. **Cambió el 2026-11-06:** el backend
+  ahora excluye las ya terminadas, y el frontend sigue a la API.
 - **Duración como `Select`:** ya está disponible, sin agregar un componente nuevo.
 
 ## A criterio de quien implementa
@@ -207,9 +199,6 @@ Detalles visuales dentro del sistema de diseño, íconos y textos no fijados aqu
 
 El usuario pidió decidir lo dudoso con el criterio más conservador y anotarlo aquí. Se tomaron el 2026-11-06:
 
-- **Citas de días pasados dentro de un bloqueo ya iniciado:** la API las cuenta al guardar, pero la ventana de la agenda
-  empieza hoy. Se mantiene una sola llamada y el texto aclara «desde hoy», para no afirmar que no hay citas. Por eso el
-  número puede ser menor que el del aviso. **Alternativa descartada:** una segunda consulta hacia atrás.
 - **Excepción a `DataTable`:** se aplica como está descrita. **Motivo:** los endpoints no paginan, ordenan ni filtran por
   columna, y simularlo contradice `CLAUDE.md`. La excepción no quedó aprobada por separado: revisar.
 - **Datos reducidos en la propia mutación**, no al mostrar el aviso: menos datos del admin en memoria.

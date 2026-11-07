@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduleBlock } from '@/types/appointment'
 import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
-import { agendaWindow, useDeleteScheduleBlock, useScheduleBlocks, useUpcomingAgenda } from './api'
+import { useDeleteScheduleBlock, useScheduleBlocks } from './api'
 import { BlockSheet } from './BlockSheet'
 import { PendingAppointments } from './PendingAppointments'
 import { type AffectedCita, blockDates, blockHours } from './schedule-utils'
@@ -22,9 +22,7 @@ export function BlocksPage() {
   const { user } = useAuth()
   const query = useScheduleBlocks()
   const gestiona = can.manageSchedule(user?.rol)
-  const veCitas = can.viewAgenda(user?.rol)
-  const agenda = useUpcomingAgenda(veCitas)
-  const { hoy, hasta } = agendaWindow()
+  const veCitas = can.viewBlockAppointments(user?.rol)
   const [sheet, setSheet] = useState<{ block?: ScheduleBlock } | null>(null)
   const [afectadas, setAfectadas] = useState<AffectedCita[] | null>(null)
 
@@ -65,7 +63,7 @@ export function BlocksPage() {
                         </span>
                       )}
                     </div>
-                    {veCitas && <PendingAppointments block={block} query={agenda} hoy={hoy} hasta={hasta} />}
+                    {veCitas && <PendingAppointments block={block} />}
                   </li>
                 ))}
               </ul>

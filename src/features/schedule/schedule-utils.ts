@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import { formatDate, timeToMinutes } from '@/lib/dates'
-import type { Agenda, Appointment, CitaAfectada, ScheduleBlock } from '@/types/appointment'
+import { formatDate } from '@/lib/dates'
+import type { CitaAfectada, ScheduleBlock } from '@/types/appointment'
 import type { Rol } from '@/types/user'
 
 /** Días en orden ISO, como `dia_semana`. Lista fija: un día sin turnos no llega en la API. */
@@ -69,23 +69,4 @@ export function toAffected(citas: CitaAfectada[], rol: Rol | undefined): Affecte
     hora,
     ...(rol === 'medico' && patient && { paciente: patient.nombre_completo }),
   }))
-}
-
-/**
- * Citas pendientes dentro de un bloqueo. Repite la regla de `AgendaService::affectedAppointments`.
- * Solo `programada`: las atendidas, canceladas o marcadas «No asistió» nunca cuentan, aunque sean de hoy.
- */
-export function pendingForBlock(block: ScheduleBlock, agenda: Agenda): Appointment[] {
-  return agenda.citas.filter((cita) => {
-    if (cita.estado !== 'programada' || cita.fecha < block.fecha_inicio || cita.fecha > block.fecha_fin) return false
-    if (block.dia_completo) return true
-    const inicio = timeToMinutes(cita.hora)
-    return inicio < timeToMinutes(block.hora_fin!) && timeToMinutes(block.hora_inicio!) < inicio + agenda.duracion_cita
-  })
-}
-
-/** Cuánto del bloqueo cubre la ventana de la agenda, que termina en `hasta`. */
-export function blockCoverage(block: ScheduleBlock, hasta: string): 'completa' | 'parcial' | 'ninguna' {
-  if (block.fecha_inicio > hasta) return 'ninguna'
-  return block.fecha_fin > hasta ? 'parcial' : 'completa'
 }

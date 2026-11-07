@@ -12,8 +12,8 @@ export const can = {
   manageAppointments: (rol: Rol | undefined) => rol === 'secretaria',
   /** Marcar una cita como atendida, no asistió o cancelada. */
   changeAppointmentStatus: (rol: Rol | undefined) => rol === 'secretaria' || rol === 'medico',
-  /** Ver la agenda de citas (admin: 403). */
-  viewAgenda: (rol: Rol | undefined) => rol === 'medico' || rol === 'secretaria',
+  /** Ver las citas afectadas de un bloqueo (admin: 403). */
+  viewBlockAppointments: (rol: Rol | undefined) => rol === 'medico' || rol === 'secretaria',
   /** Crear, editar y eliminar turnos y días no laborables (la secretaria solo ve). */
   manageSchedule: (rol: Rol | undefined) => rol === 'admin' || rol === 'medico',
   /** Ver historia clínica y consultas (secretaria y admin: 403). */

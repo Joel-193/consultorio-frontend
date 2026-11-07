@@ -2,6 +2,8 @@
 
 > **Ejecución elegida por el usuario:** Native. Las 6 tareas las implementa quien ejecuta el plan, usando superpowers:executing-plans. Un revisor independiente revisa el spec y el plan antes de implementar, y otro revisa todo el conjunto al final. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Nota del 2026-11-06:** plan ya ejecutado. Después, el backend aplicó las recomendaciones: `pendingForBlock`, `blockCoverage`, `useUpcomingAgenda`, `agendaWindow` y `can.viewAgenda` ya no existen, y los casos P se reescribieron. El estado vigente está en el spec.
+
 **Goal:** Reemplazar los dos `ModulePlaceholder` por pantallas para gestionar turnos y bloqueos, con aviso de
 `citas_afectadas` y citas por reprogramar.
 

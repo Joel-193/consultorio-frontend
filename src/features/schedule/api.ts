@@ -2,10 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/useAuth'
 import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
-import { addDaysApi, todayApi } from '@/lib/dates'
 import type { Resource } from '@/types/api'
 import type {
-  Agenda,
+  Appointment,
   BusinessHour,
   BusinessHourInput,
   CitaAfectada,
@@ -99,36 +98,32 @@ export function useSaveScheduleBlock() {
   })
 }
 
-/** `DELETE /schedule/blocks/{id}` */
+/** `DELETE /schedule/blocks/{id}`. No se vuelven a pedir las citas del bloqueo eliminado: darían 404. */
 export function useDeleteScheduleBlock() {
-  const afterChange = useAfterScheduleChange()
+  const queryClient = useQueryClient()
   return useMutation({
     networkMode: 'always',
     mutationFn: (id: number) => api.delete(`/schedule/blocks/${id}`),
-    onSuccess: afterChange,
+    onSuccess: (_data, id) => {
+      const eliminado = appointmentKeys.blockAffected(id)
+      void queryClient.invalidateQueries({ queryKey: scheduleKeys.all })
+      void queryClient.invalidateQueries({
+        queryKey: appointmentKeys.all,
+        predicate: (query) => query.queryKey[1] !== eliminado[1] || query.queryKey[2] !== id,
+      })
+    },
   })
 }
 
-/** Máximo de días que admite `GET /appointments/agenda`. */
-const VENTANA_AGENDA = 62
-
-/** Rango que cubre la revisión de citas por reprogramar. */
-export function agendaWindow() {
-  const hoy = todayApi()
-  return { hoy, hasta: addDaysApi(hoy, VENTANA_AGENDA) }
-}
-
 /**
- * Agenda de la ventana, para las citas por reprogramar. Usa la clave de `appointmentKeys` para que reprogramar la
- * invalide. `meta.silent`: su error se muestra junto a cada bloqueo.
+ * `GET /schedule/blocks/{id}/affected-appointments`. Se pide por bloqueo al cargar, no al desplegar, porque la lista
+ * muestra cuántas citas tiene cada uno. `meta.silent`: su error se muestra junto al bloqueo.
  */
-export function useUpcomingAgenda(enabled: boolean) {
-  const { hoy, hasta } = agendaWindow()
-  return useQuery<Agenda>({
-    queryKey: appointmentKeys.agenda(hoy, hasta),
+export function useAffectedAppointments(blockId: number) {
+  return useQuery<Appointment[]>({
+    queryKey: appointmentKeys.blockAffected(blockId),
     queryFn: ({ signal }) =>
-      api.get<Resource<Agenda>>('/appointments/agenda', { query: { from: hoy, to: hasta }, signal }).then((r) => r.data),
-    enabled,
+      api.get<Resource<Appointment[]>>(`/schedule/blocks/${blockId}/affected-appointments`, { signal }).then((r) => r.data),
     networkMode: 'always',
     refetchOnWindowFocus: true,
     meta: { silent: true },

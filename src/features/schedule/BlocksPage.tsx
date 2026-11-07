@@ -89,7 +89,12 @@ export function BlocksPage() {
           else toast.success('Día no laborable guardado.')
         }}
       />
-      <AffectedAppointmentsDialog citas={afectadas} onClose={() => setAfectadas(null)} />
+      <AffectedAppointmentsDialog
+        citas={afectadas}
+        title="Día no laborable guardado"
+        causa="bloqueo"
+        onClose={() => setAfectadas(null)}
+      />
     </div>
   )
 }

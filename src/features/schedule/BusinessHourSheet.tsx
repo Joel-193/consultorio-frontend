@@ -12,7 +12,7 @@ import { SheetFooter } from '@/components/ui/sheet'
 import { applyApiErrors } from '@/lib/form-errors'
 import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
 import { useSaveBusinessHour } from './api'
-import { AVISO_AGENDA, DIAS_SEMANA, normalizeTime, validateHours } from './schedule-utils'
+import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA, normalizeTime, validateHours } from './schedule-utils'
 import { ScheduleSheet } from './ScheduleSheet'
 import { TimeField } from './TimeField'
 
@@ -28,10 +28,12 @@ interface BusinessHourSheetProps {
   hour?: BusinessHour
   defaultDay?: number
   onClose: () => void
+  /** Solo al editar puede haber citas afectadas; se reciben ya reducidas según el rol. */
+  onSaved: (citas: AffectedCita[]) => void
 }
 
 /** Crear o editar un turno de atención. */
-export function BusinessHourSheet({ open, hour, defaultDay, onClose }: BusinessHourSheetProps) {
+export function BusinessHourSheet({ open, hour, defaultDay, onClose, onSaved }: BusinessHourSheetProps) {
   const save = useSaveBusinessHour()
   return (
     <ScheduleSheet
@@ -41,7 +43,7 @@ export function BusinessHourSheet({ open, hour, defaultDay, onClose }: BusinessH
       busy={save.isPending}
       onClose={onClose}
     >
-      <HourForm hour={hour} defaultDay={defaultDay} save={save} onClose={onClose} />
+      <HourForm hour={hour} defaultDay={defaultDay} save={save} onClose={onClose} onSaved={onSaved} />
     </ScheduleSheet>
   )
 }
@@ -51,7 +53,8 @@ function HourForm({
   defaultDay,
   save,
   onClose,
-}: Pick<BusinessHourSheetProps, 'hour' | 'defaultDay' | 'onClose'> & { save: ReturnType<typeof useSaveBusinessHour> }) {
+  onSaved,
+}: Pick<BusinessHourSheetProps, 'hour' | 'defaultDay' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveBusinessHour> }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -65,9 +68,10 @@ function HourForm({
 
   const send = async (input: BusinessHourInput) => {
     try {
-      await save.mutateAsync({ id: hour?.id, input })
-      toast.success(hour ? 'Turno actualizado.' : 'Turno agregado.')
+      const { citas_afectadas: citas } = await save.mutateAsync({ id: hour?.id, input })
+      if (citas.length === 0) toast.success(hour ? 'Turno actualizado.' : 'Turno agregado.')
       onClose()
+      onSaved(citas)
     } catch (error) {
       // 422: bajo cada campo. Los demás ya los avisa el toast global; el panel conserva lo escrito.
       applyApiErrors(error, form.setError)
@@ -128,7 +132,7 @@ function HourForm({
         onOpenChange={(next) => !next && setPending(null)}
         pending={save.isPending}
         title="¿Guardar los cambios del turno?"
-        description={<span className="block">{AVISO_AGENDA}</span>}
+        description={<span className="block">{AVISO_TURNO}</span>}
         confirmLabel="Guardar cambios"
         onConfirm={() => {
           if (pending) void send(pending).finally(() => setPending(null))

@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BusinessHour } from '@/types/appointment'
+import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
 import { useBusinessHours, useDeleteBusinessHour } from './api'
 import { BusinessHourSheet } from './BusinessHourSheet'
-import { AVISO_AGENDA, DIAS_SEMANA } from './schedule-utils'
+import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA } from './schedule-utils'
 
 const MAX_TURNOS_POR_DIA = 2
 
@@ -23,6 +24,10 @@ export function HoursPage() {
   const query = useBusinessHours()
   const gestiona = can.manageSchedule(user?.rol)
   const [sheet, setSheet] = useState<{ hour?: BusinessHour; day?: number } | null>(null)
+  const [aviso, setAviso] = useState<{ title: string; citas: AffectedCita[] } | null>(null)
+  const avisar = (title: string, citas: AffectedCita[]) => {
+    if (citas.length > 0) setAviso({ title, citas })
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -54,7 +59,7 @@ export function HoursPage() {
                             {gestiona && (
                               <span className="flex items-center">
                                 <TableActionButton label="Editar" icon={PencilIcon} onClick={() => setSheet({ hour: h })} />
-                                <DeleteHourButton hour={h} dia={label} />
+                                <DeleteHourButton hour={h} dia={label} onDeleted={(citas) => avisar('Turno eliminado', citas)} />
                               </span>
                             )}
                           </div>
@@ -87,23 +92,43 @@ export function HoursPage() {
           )}
         </CardContent>
       </Card>
-      <BusinessHourSheet open={sheet !== null} hour={sheet?.hour} defaultDay={sheet?.day} onClose={() => setSheet(null)} />
+      <BusinessHourSheet
+        open={sheet !== null}
+        hour={sheet?.hour}
+        defaultDay={sheet?.day}
+        onClose={() => setSheet(null)}
+        onSaved={(citas) => avisar('Turno actualizado', citas)}
+      />
+      <AffectedAppointmentsDialog
+        citas={aviso?.citas ?? null}
+        title={aviso?.title ?? ''}
+        causa="horario"
+        onClose={() => setAviso(null)}
+      />
     </div>
   )
 }
 
-function DeleteHourButton({ hour, dia }: { hour: BusinessHour; dia: string }) {
+interface DeleteHourButtonProps {
+  hour: BusinessHour
+  dia: string
+  onDeleted: (citas: AffectedCita[]) => void
+}
+
+function DeleteHourButton({ hour, dia, onDeleted }: DeleteHourButtonProps) {
   const [open, setOpen] = useState(false)
   const remove = useDeleteBusinessHour()
 
   const confirm = async () => {
     try {
-      await remove.mutateAsync(hour.id)
-      toast.success('Turno eliminado.')
+      const citas = await remove.mutateAsync(hour.id)
+      if (citas.length === 0) toast.success('Turno eliminado.')
+      setOpen(false)
+      onDeleted(citas)
     } catch {
       // El toast global ya informa el error; el turno sigue en la lista.
+      setOpen(false)
     }
-    setOpen(false)
   }
 
   return (
@@ -120,7 +145,7 @@ function DeleteHourButton({ hour, dia }: { hour: BusinessHour; dia: string }) {
           <span className="block rounded-lg border border-border bg-muted/50 px-3 py-2 font-medium text-foreground tabular-nums">
             {dia}, {hour.hora_inicio}–{hour.hora_fin}
           </span>
-          <span className="block">{AVISO_AGENDA}</span>
+          <span className="block">{AVISO_TURNO}</span>
         </>
       }
       trigger={<TableActionButton label="Eliminar" icon={Trash2Icon} tone="destructive" />}

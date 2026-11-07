@@ -11,20 +11,29 @@ import {
 import { formatDate } from '@/lib/dates'
 import type { AffectedCita } from './schedule-utils'
 
-/** Aviso tras guardar un bloqueo con citas dentro. Solo muestra lo que `toAffected` dejó para el rol. */
-export function AffectedAppointmentsDialog({ citas, onClose }: { citas: AffectedCita[] | null; onClose: () => void }) {
+interface AffectedAppointmentsDialogProps {
+  citas: AffectedCita[] | null
+  title: string
+  /** Dónde quedaron las citas: dentro del bloqueo o fuera del horario. */
+  causa: 'bloqueo' | 'horario'
+  onClose: () => void
+}
+
+/** Aviso tras un cambio que deja citas afectadas. Solo muestra lo que `toAffected` dejó para el rol. */
+export function AffectedAppointmentsDialog({ citas, title, causa, onClose }: AffectedAppointmentsDialogProps) {
   const total = citas?.length ?? 0
+  const lugar = causa === 'bloqueo' ? 'dentro de este bloqueo' : 'fuera del horario'
   return (
     <AlertDialog open={citas !== null} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Día no laborable guardado</AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
               <p>
                 {total === 1
-                  ? '1 cita programada quedó dentro de este bloqueo. No se canceló.'
-                  : `${total} citas programadas quedaron dentro de este bloqueo. No se cancelaron.`}
+                  ? `1 cita programada quedó ${lugar}. No se canceló.`
+                  : `${total} citas programadas quedaron ${lugar}. No se cancelaron.`}
               </p>
               <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border text-foreground">
                 {citas?.map((cita) => (

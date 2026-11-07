@@ -8,7 +8,9 @@ import type {
   Agenda,
   BusinessHour,
   BusinessHourInput,
+  CitaAfectada,
   SavedBlock,
+  SavedHour,
   ScheduleBlock,
   ScheduleBlockInput,
 } from '@/types/appointment'
@@ -40,24 +42,30 @@ function useAfterScheduleChange() {
 
 /** `POST` o `PUT /schedule/hours`. Sin red falla y avisa: pausado, se enviaría al reconectar. */
 export function useSaveBusinessHour() {
+  const { user } = useAuth()
   const afterChange = useAfterScheduleChange()
   return useMutation({
     networkMode: 'always',
-    mutationFn: ({ id, input }: { id?: number; input: BusinessHourInput }) =>
-      (id
-        ? api.put<Resource<BusinessHour>>(`/schedule/hours/${id}`, input)
-        : api.post<Resource<BusinessHour>>('/schedule/hours', input)
-      ).then((r) => r.data),
+    mutationFn: async ({ id, input }: { id?: number; input: BusinessHourInput }) => {
+      const saved = await (id
+        ? api.put<SavedHour>(`/schedule/hours/${id}`, input)
+        : api.post<SavedHour>('/schedule/hours', input))
+      return { data: saved.data, citas_afectadas: toAffected(saved.citas_afectadas ?? [], user?.rol) }
+    },
     onSuccess: afterChange,
   })
 }
 
-/** `DELETE /schedule/hours/{id}` */
+/** `DELETE /schedule/hours/{id}`: responde 200 con las citas que quedan fuera del horario. */
 export function useDeleteBusinessHour() {
+  const { user } = useAuth()
   const afterChange = useAfterScheduleChange()
   return useMutation({
     networkMode: 'always',
-    mutationFn: (id: number) => api.delete(`/schedule/hours/${id}`),
+    mutationFn: async (id: number) => {
+      const { citas_afectadas } = await api.delete<{ citas_afectadas: CitaAfectada[] }>(`/schedule/hours/${id}`)
+      return toAffected(citas_afectadas, user?.rol)
+    },
     onSuccess: afterChange,
   })
 }

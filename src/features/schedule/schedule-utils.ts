@@ -16,8 +16,8 @@ export const DIAS_SEMANA = [
 
 export const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/
 
-/** Editar o eliminar un turno no informa qué citas quedan fuera del horario. */
-export const AVISO_AGENDA = 'Revise la Agenda: las citas ya agendadas no cambian.'
+/** Al confirmar: las citas que queden fuera las informa la respuesta de la API. */
+export const AVISO_TURNO = 'Las citas ya agendadas no se cancelan. Si alguna queda fuera del horario, se le avisará.'
 
 const FORMATO_HORA = 'Use el formato HH:mm de 24 horas, por ejemplo 09:00.'
 

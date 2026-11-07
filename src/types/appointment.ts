@@ -84,10 +84,13 @@ export interface ScheduleBlockInput {
   hora_fin?: string
 }
 
+/** Cita de `citas_afectadas`: el médico la recibe con `patient`; el admin, solo con `id`, `fecha` y `hora`. */
+export type CitaAfectada = Pick<Appointment, 'id' | 'fecha' | 'hora'> & { patient?: Patient }
+
 /** Respuesta de `POST` y `PUT /schedule/blocks`. */
 export interface SavedBlock {
   data: ScheduleBlock
-  citas_afectadas: Appointment[]
+  citas_afectadas: CitaAfectada[]
 }
 
 /** `GET /appointments/agenda?from=&to=` */

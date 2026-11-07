@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { formatDate, timeToMinutes } from '@/lib/dates'
-import type { Agenda, Appointment, ScheduleBlock } from '@/types/appointment'
+import type { Agenda, Appointment, CitaAfectada, ScheduleBlock } from '@/types/appointment'
 import type { Rol } from '@/types/user'
 
 /** Días en orden ISO, como `dia_semana`. Lista fija: un día sin turnos no llega en la API. */
@@ -61,13 +61,13 @@ export interface AffectedCita {
   paciente?: string
 }
 
-/** Descarta el resto de la respuesta: el admin no tiene acceso a Citas ni a Pacientes y solo recibe fecha y hora. */
-export function toAffected(citas: Appointment[], rol: Rol | undefined): AffectedCita[] {
+/** Conserva solo lo que se muestra. Aunque la API ya reduce la cita del admin, aquí tampoco se le deja pasar nada más. */
+export function toAffected(citas: CitaAfectada[], rol: Rol | undefined): AffectedCita[] {
   return citas.map(({ id, fecha, hora, patient }) => ({
     id,
     fecha,
     hora,
-    ...(rol === 'medico' && { paciente: patient.nombre_completo }),
+    ...(rol === 'medico' && patient && { paciente: patient.nombre_completo }),
   }))
 }
 

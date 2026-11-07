@@ -130,7 +130,10 @@ function BlockForm({
             aria-invalid={!!errors.fecha_inicio}
             {...form.register('fecha_inicio', {
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                if (!form.getValues('fecha_fin')) form.setValue('fecha_fin', event.target.value)
+                // Al teclear, el navegador emite años a medio escribir (`0002-12-25`): esos no se copian.
+                if (!form.getValues('fecha_fin') && event.target.value >= todayApi()) {
+                  form.setValue('fecha_fin', event.target.value)
+                }
               },
             })}
           />

@@ -26,9 +26,10 @@ export function TimeField<T extends FieldValues>({ form, name, other, label }: T
         {...form.register(name, {
           deps: [other],
           onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-            form.setValue(name, normalizeTime(event.target.value) as never, {
-              shouldValidate: form.formState.isSubmitted,
-            })
+            // Solo si cambia: validar sin motivo borraría un error 422, que el esquema local no conoce.
+            const value = normalizeTime(event.target.value)
+            if (value === event.target.value) return
+            form.setValue(name, value as never, { shouldValidate: form.formState.isSubmitted })
           },
         })}
       />

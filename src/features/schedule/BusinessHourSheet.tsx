@@ -10,6 +10,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SheetFooter } from '@/components/ui/sheet'
 import { applyApiErrors } from '@/lib/form-errors'
+import { isNotFound } from '@/lib/not-found'
 import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
 import { useSaveBusinessHour } from './api'
 import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA, normalizeTime, validateHours } from './schedule-utils'
@@ -73,6 +74,11 @@ function HourForm({
       onClose()
       onSaved(citas)
     } catch (error) {
+      // 404: ya se avisó y se refrescó la lista. El registro no existe, así que no hay nada que conservar.
+      if (isNotFound(error)) {
+        onClose()
+        return
+      }
       // 422: bajo cada campo. Los demás ya los avisa el toast global; el panel conserva lo escrito.
       applyApiErrors(error, form.setError)
     }

@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDownIcon, RotateCwIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
@@ -7,15 +8,24 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeletedPatientBadge } from '@/features/appointments/status'
 import { formatDate } from '@/lib/dates'
+import { isNotFound } from '@/lib/not-found'
 import { cn } from '@/lib/utils'
 import type { ScheduleBlock } from '@/types/appointment'
-import { useAffectedAppointments } from './api'
+import { scheduleKeys, useAffectedAppointments } from './api'
 
 /** Citas por reprogramar de un bloqueo. Un error nunca parece un cero. */
 export function PendingAppointments({ block }: { block: ScheduleBlock }) {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const query = useAffectedAppointments(block.id)
   const [abierta, setAbierta] = useState(false)
+
+  // El bloqueo se eliminó en otro equipo: la lista está atrasada, no hay nada que revisar.
+  const noExiste = isNotFound(query.error)
+  useEffect(() => {
+    if (noExiste) void queryClient.invalidateQueries({ queryKey: scheduleKeys.blocks })
+  }, [noExiste, queryClient])
+  if (noExiste) return null
 
   // El error manda sobre `data`, y desde el primer fallo: un dato viejo no debe parecer «sin citas».
   if (query.isError || query.failureCount > 0) {

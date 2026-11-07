@@ -8,7 +8,7 @@ import {
   UserIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
@@ -18,8 +18,9 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { cn } from '@/lib/utils'
 import { addMinutesToTime } from './agenda-utils'
 import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
+import { avisarNoExiste, isNotFound } from '@/lib/not-found'
 import type { Appointment } from '@/types/appointment'
-import { useAppointment } from './api'
+import { useAppointment, useRefreshAppointments } from './api'
 import { AppointmentStatusDialog } from './AppointmentStatusDialog'
 import { AppointmentStatusBadge, DeletedPatientBadge } from './status'
 import { ACCIONES, type NuevoEstado } from './status-actions'
@@ -43,15 +44,34 @@ export function AppointmentSheet({ appointment, onClose, duration, from }: Appoi
         className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        {appointment && <SheetBody key={appointment.id} initial={appointment} duration={duration} from={from} />}
+        {appointment && (
+          <SheetBody key={appointment.id} initial={appointment} duration={duration} from={from} onClose={onClose} />
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function SheetBody({ initial, duration, from }: { initial: Appointment; duration?: number; from: string }) {
+interface SheetBodyProps {
+  initial: Appointment
+  duration?: number
+  from: string
+  onClose: () => void
+}
+
+function SheetBody({ initial, duration, from, onClose }: SheetBodyProps) {
   const { user } = useAuth()
   const query = useAppointment(initial.id)
+  const refresh = useRefreshAppointments()
+  const noExiste = isNotFound(query.error)
+
+  useEffect(() => {
+    if (!noExiste) return
+    avisarNoExiste()
+    void refresh()
+    onClose()
+  }, [noExiste, refresh, onClose])
+
   const cita = query.data ?? initial
   const [pending, setPending] = useState<NuevoEstado | null>(null)
 
@@ -176,7 +196,7 @@ function SheetBody({ initial, duration, from }: { initial: Appointment; duration
         )}
       </SheetFooter>
 
-      <AppointmentStatusDialog appointment={cita} estado={pending} onClose={() => setPending(null)} />
+      <AppointmentStatusDialog appointment={cita} estado={pending} onClose={() => setPending(null)} onNotFound={onClose} />
     </>
   )
 }

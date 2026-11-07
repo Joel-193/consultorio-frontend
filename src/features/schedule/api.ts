@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/useAuth'
 import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
+import { avisarNoExiste, isNotFound } from '@/lib/not-found'
 import type { Resource } from '@/types/api'
 import type {
   Appointment,
@@ -30,14 +31,24 @@ export function useBusinessHours() {
   })
 }
 
-/** La agenda y los horarios libres dependen del horario y de los bloqueos. */
+/**
+ * La agenda y los horarios libres dependen del horario y de los bloqueos.
+ * `blockGone`: bloqueo que ya no existe; sus citas no se vuelven a pedir porque darían 404.
+ */
 function useAfterScheduleChange() {
   const queryClient = useQueryClient()
-  return () => {
+  return (blockGone?: number) => {
+    const clave = blockGone === undefined ? null : appointmentKeys.blockAffected(blockGone)
     void queryClient.invalidateQueries({ queryKey: scheduleKeys.all })
-    void queryClient.invalidateQueries({ queryKey: appointmentKeys.all })
+    void queryClient.invalidateQueries({
+      queryKey: appointmentKeys.all,
+      predicate: (query) => !clave || query.queryKey[1] !== clave[1] || query.queryKey[2] !== clave[2],
+    })
   }
 }
+
+/** Para mutaciones sobre un registro existente: el 404 se avisa aquí, aunque el panel ya se haya cerrado. */
+const SIN_AVISO_GLOBAL_404 = { handledStatuses: [404] }
 
 /** `POST` o `PUT /schedule/hours`. Sin red falla y avisa: pausado, se enviaría al reconectar. */
 export function useSaveBusinessHour() {
@@ -51,7 +62,13 @@ export function useSaveBusinessHour() {
         : api.post<SavedHour>('/schedule/hours', input))
       return { data: saved.data, citas_afectadas: toAffected(saved.citas_afectadas ?? [], user?.rol) }
     },
-    onSuccess: afterChange,
+    meta: SIN_AVISO_GLOBAL_404,
+    onSuccess: () => afterChange(),
+    onError: (error) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      afterChange()
+    },
   })
 }
 
@@ -65,7 +82,13 @@ export function useDeleteBusinessHour() {
       const { citas_afectadas } = await api.delete<{ citas_afectadas: CitaAfectada[] }>(`/schedule/hours/${id}`)
       return toAffected(citas_afectadas, user?.rol)
     },
-    onSuccess: afterChange,
+    meta: SIN_AVISO_GLOBAL_404,
+    onSuccess: () => afterChange(),
+    onError: (error) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      afterChange()
+    },
   })
 }
 
@@ -94,23 +117,28 @@ export function useSaveScheduleBlock() {
         : api.post<SavedBlock>('/schedule/blocks', input))
       return { data: saved.data, citas_afectadas: toAffected(saved.citas_afectadas, user?.rol) }
     },
-    onSuccess: afterChange,
+    meta: SIN_AVISO_GLOBAL_404,
+    onSuccess: () => afterChange(),
+    onError: (error, { id }) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      afterChange(id)
+    },
   })
 }
 
-/** `DELETE /schedule/blocks/{id}`. No se vuelven a pedir las citas del bloqueo eliminado: darían 404. */
+/** `DELETE /schedule/blocks/{id}`. */
 export function useDeleteScheduleBlock() {
-  const queryClient = useQueryClient()
+  const afterChange = useAfterScheduleChange()
   return useMutation({
     networkMode: 'always',
     mutationFn: (id: number) => api.delete(`/schedule/blocks/${id}`),
-    onSuccess: (_data, id) => {
-      const eliminado = appointmentKeys.blockAffected(id)
-      void queryClient.invalidateQueries({ queryKey: scheduleKeys.all })
-      void queryClient.invalidateQueries({
-        queryKey: appointmentKeys.all,
-        predicate: (query) => query.queryKey[1] !== eliminado[1] || query.queryKey[2] !== id,
-      })
+    meta: SIN_AVISO_GLOBAL_404,
+    onSuccess: (_data, id) => afterChange(id),
+    onError: (error, id) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      afterChange(id)
     },
   })
 }

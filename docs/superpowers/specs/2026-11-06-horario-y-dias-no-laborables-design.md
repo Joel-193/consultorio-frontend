@@ -152,6 +152,9 @@ Cada cita de la lista:
 - **Listas:** con error y sin datos, `ErrorState`. Con datos ya cargados, si falla un refresco se mantienen.
   **Excepción:** en citas por reprogramar, el error tiene prioridad sobre los datos previos, para que un dato viejo nunca
   parezca «Sin citas por reprogramar».
+- **Registro que ya no existe (404 con un panel abierto):** vale para los paneles de turnos y bloqueos, sus confirmaciones
+  de eliminar y el panel de la cita. Muestra «Este registro ya no existe.», refresca la lista y cierra el panel. Es la
+  única excepción a conservar lo escrito, porque no hay nada que guardar. El 404 de la API viene en inglés y no se muestra.
 - **Panel:** no se cierra al hacer clic fuera ni con Escape, para no perder lo escrito. Se cierra con «Cancelar» o la X,
   que se deshabilitan mientras se guarda.
 - **Móvil:** filas y bloqueos se apilan; sin tablas anchas.

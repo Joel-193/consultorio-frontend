@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SheetFooter } from '@/components/ui/sheet'
 import { todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
+import { isNotFound } from '@/lib/not-found'
 import type { ScheduleBlock, ScheduleBlockInput } from '@/types/appointment'
 import { useSaveScheduleBlock } from './api'
 import { type AffectedCita, normalizeTime, validateHours } from './schedule-utils'
@@ -99,6 +100,11 @@ function BlockForm({
       onClose()
       onSaved(saved.citas_afectadas)
     } catch (error) {
+      // 404: ya se avisó y se refrescó la lista. El registro no existe, así que no hay nada que conservar.
+      if (isNotFound(error)) {
+        onClose()
+        return
+      }
       // 422: bajo cada campo. Los demás ya los avisa el toast global; el panel conserva lo escrito.
       applyApiErrors(error, form.setError)
     }

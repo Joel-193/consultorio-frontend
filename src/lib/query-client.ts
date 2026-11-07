@@ -23,6 +23,9 @@ export const queryClient = new QueryClient({
     onError: (error, query) => {
       // `meta.silent`: la pantalla muestra el error junto al dato.
       if (query.meta?.silent) return
+      // `meta.handledStatuses`: códigos que la propia pantalla muestra, igual que en las mutaciones.
+      const handled = query.meta?.handledStatuses as number[] | undefined
+      if (error instanceof ApiError && handled?.includes(error.status)) return
       if (query.meta?.notifyOnce) {
         if (avisadas.has(query.queryHash)) return
         avisadas.add(query.queryHash)

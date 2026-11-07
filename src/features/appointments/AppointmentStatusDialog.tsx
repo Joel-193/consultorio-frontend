@@ -5,6 +5,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { formatDateLong } from '@/lib/dates'
+import { isNotFound } from '@/lib/not-found'
 import type { Appointment } from '@/types/appointment'
 import { useChangeAppointmentStatus } from './api'
 import { ACCIONES, type NuevoEstado } from './status-actions'
@@ -14,10 +15,12 @@ interface AppointmentStatusDialogProps {
   /** Estado que se va a confirmar; null = cerrado. */
   estado: NuevoEstado | null
   onClose: () => void
+  /** La cita ya no existe: quien abrió el diálogo cierra también su panel. */
+  onNotFound?: () => void
 }
 
 /** Confirmación para cambiar el estado de una cita, con observaciones opcionales. */
-export function AppointmentStatusDialog({ appointment: cita, estado, onClose }: AppointmentStatusDialogProps) {
+export function AppointmentStatusDialog({ appointment: cita, estado, onClose, onNotFound }: AppointmentStatusDialogProps) {
   const changeStatus = useChangeAppointmentStatus()
   const [observaciones, setObservaciones] = useState(cita.observaciones ?? '')
   const [error, setError] = useState<string>()
@@ -46,6 +49,7 @@ export function AppointmentStatusDialog({ appointment: cita, estado, onClose }: 
         setError(e.fieldError('estado') ?? e.fieldError('observaciones') ?? e.message)
       } else {
         onClose()
+        if (isNotFound(e)) onNotFound?.()
       }
     }
   }

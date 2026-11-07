@@ -182,3 +182,111 @@ Se recomienda la opción 1.
   `consultation_id` con `$this->when($request->user()->rol === 'medico', ...)`.
 - Tests: médico recibe el id o `null`; secretaria no recibe el campo; sin N+1 en la agenda.
 - Actualizar `API.md` (Appointment) y avisar en `cambios-para-frontend.md`.
+
+## 2026-11-06 - `citas_afectadas` envía al admin datos de pacientes y citas
+**Estado:** Aplicado (2026-11-06, commit backend `be5154a`)
+**Detectado en:** Días no laborables (RF27)
+
+### Problema
+`POST` y `PUT /schedule/blocks` devuelven `citas_afectadas` con el `AppointmentResource` completo: `motivo`, `observaciones`
+y el `patient` con cédula, teléfono, correo y dirección. El admin puede crear bloqueos, pero la tabla de permisos de
+`API.md` no le da acceso a Citas ni a Pacientes (403). El frontend le mostrará solo fecha y hora, pero los datos siguen
+llegando a su navegador y pueden verse en la pestaña de red.
+
+### Opciones
+- **A (recomendada): para el admin, enviar solo `id`, `fecha` y `hora`.** Respeta la tabla de permisos y mantiene el aviso.
+  Desventaja: la forma de `citas_afectadas` cambia según el rol.
+- **B: enviar a todos los roles solo `id`, `fecha`, `hora` y `patient.nombre_completo`.** Respuesta más simple y con menos
+  datos. Desventaja: el admin seguiría recibiendo el nombre, y el frontend del médico también usa ese campo.
+- **C: mantenerlo y documentar la excepción.** No requiere cambios. Desventaja: el admin sigue recibiendo datos personales
+  y el motivo de la cita.
+
+### Al implementarlo
+Filtrar por rol en `ScheduleBlockController::withAffectedAppointments`, agregar tests por rol y actualizar `API.md`. El
+frontend no debería necesitar cambios con A, porque ya reduce cada cita a `id`, `fecha` y `hora` para el admin.
+
+## 2026-11-06 - Editar o eliminar un turno no informa qué citas quedan fuera del horario
+**Estado:** Aplicado (2026-11-06, commit backend `7eaf70f`)
+**Detectado en:** Horario de atención (RF26)
+
+### Problema
+`PUT` y `DELETE /schedule/hours/{id}` no devuelven las citas programadas que quedan fuera del nuevo horario. Admin y médico
+pueden cerrar un turno con citas agendadas sin saberlo, y la paciente puede llegar a una hora sin atención. El frontend no
+puede calcularlo bien: al admin la agenda le da 403 y la agenda abarca como máximo 62 días. Por ahora, la confirmación pide
+revisar la Agenda.
+
+### Opciones
+- **A (recomendada): devolver `citas_afectadas` en `PUT` y `DELETE`, como en los bloqueos.** Mantiene el mismo patrón.
+  Desventaja: `DELETE` pasaría de 204 a 200 con body.
+- **B: agregar un endpoint de vista previa antes de guardar.** Permite avisar antes de confirmar. Desventaja: más código
+  para una acción poco frecuente.
+- **C: dejarlo así.** Sin cambios. Desventaja: depende de que el usuario revise la Agenda.
+
+### Al implementarlo
+Reutilizar la lógica de `AgendaService`, aplicar el mismo filtrado por rol de la recomendación anterior, agregar tests y
+actualizar `API.md`. El frontend mostraría el aviso que ya existe para los bloqueos.
+
+## 2026-11-06 - Consultar las citas afectadas de un bloqueo ya guardado
+**Estado:** Aplicado (2026-11-06, commit backend `0ee5dc0`)
+**Detectado en:** Días no laborables, citas por reprogramar (RF27)
+
+### Problema
+`citas_afectadas` solo llega a quien guarda el bloqueo, y quien reprograma es la secretaria, que no puede guardarlo. Para
+mostrarle las citas pendientes, el frontend pide la agenda de los próximos 62 días y repite la regla de
+`AgendaService::affectedAppointments`. Si esa regla cambia, ambos lados pueden dejar de coincidir, y los bloqueos a más de
+62 días aparecen como «sin revisar».
+
+### Opciones
+- **A (recomendada): agregar `GET /schedule/blocks/{id}/affected-appointments` para secretaria y médico.** Sin límite de
+  fechas y con la regla en un solo lugar. Desventaja: una llamada por bloqueo, salvo que se desplieguen bajo demanda.
+- **B: agregar `citas_afectadas_count` al listado de bloqueos.** Una sola llamada para los contadores. Desventaja: agrega
+  consultas al listado y hace falta otra llamada para ver la lista.
+- **C: dejarlo así.** Sin cambios, y funciona para los próximos 62 días. Desventaja: mantiene la regla duplicada y el límite.
+
+### Al implementarlo
+Reutilizar `affectedAppointments`, definir permisos por rol, agregar tests y actualizar `API.md`. El frontend reemplazaría
+`pendingForBlock` y `useUpcomingAgenda`.
+
+## 2026-11-06 - La secretaria no tiene una lista de citas que quedaron fuera del horario
+**Estado:** Pendiente
+**Detectado en:** Horario de atención (RF26)
+**Prioridad:** el usuario decidió revisarla después del módulo de Embarazos.
+
+### Problema
+Al editar o eliminar un turno, `citas_afectadas` solo llega a quien hace el cambio (admin o médico), en un aviso que
+desaparece al cerrarse. Solo la secretaria puede reprogramar, y no tiene dónde consultar esas citas: en los bloqueos existe
+`affected-appointments`, pero el turno ya cambió y nada lo registra. El aviso le pide a quien hizo el cambio que le avise
+fuera del sistema. Si no lo hace, una paciente puede llegar a una hora sin atención.
+
+### Opciones
+- **A (recomendada): agregar `GET /appointments/out-of-hours` para secretaria y médico**, con las citas `programada` y no
+  terminadas que no caben en el horario actual. Sale del estado actual, así que no hace falta guardar nada nuevo.
+  Desventaja: otro endpoint y una lista más en el frontend.
+- **B: filtro `fuera_de_horario=1` en `GET /appointments`.** Reutiliza el listado y su paginación. Desventaja: la condición
+  es más costosa de expresar como filtro.
+- **C: dejarlo así.** Sin cambios. Desventaja: depende de que alguien avise a la secretaria.
+
+### Al implementarlo
+Reutilizar la regla de `appointmentsLeftOutOfHours`, agregar tests por rol y actualizar `API.md`. El frontend mostraría la
+lista en Horario de atención, con «Reprogramar» para la secretaria.
+
+## 2026-11-06 - Incluir el conteo de citas afectadas en la lista de bloqueos
+**Estado:** Pendiente
+**Detectado en:** Días no laborables, citas por reprogramar (RF27)
+
+### Problema
+La pantalla muestra «N citas por reprogramar» en cada bloqueo. Para saber N, secretaria y médico hacen una llamada a
+`GET /schedule/blocks/{id}/affected-appointments` por cada bloqueo actual o futuro, aunque no abran ninguna lista. Hoy son
+pocos, pero el número de llamadas crece con cada bloqueo registrado y cada refresco al volver a la pestaña.
+
+### Opciones
+- **A (recomendada): agregar `citas_afectadas_count` a cada bloqueo de `GET /schedule/blocks`, solo para médico y secretaria.**
+  Una sola llamada para los contadores, y el endpoint actual queda para ver la lista al desplegarla. Desventaja: la regla por
+  horas depende de la duración de la cita, así que hay que cuidar no hacer una consulta por bloqueo en el servidor.
+- **B: incluir las citas completas en la lista.** Evita la segunda llamada. Desventaja: respuesta mucho más grande, con datos
+  de pacientes que casi nunca se abren.
+- **C: dejarlo así.** Sin cambios y suficiente con pocos bloqueos. Desventaja: el costo crece con los bloqueos.
+
+### Al implementarlo
+Omitir el campo para el admin (no tiene acceso a Citas), reutilizar la regla de `affectedAppointments`, agregar tests de
+conteo por rol y actualizar `API.md`. El frontend usaría el conteo y pediría `affected-appointments` solo al desplegar.

@@ -70,10 +70,13 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
 
   const [pendingInput, setPendingInput] = useState<AppointmentInput | null>(null)
   const [saving, setSaving] = useState(false)
+  // Guardado con éxito: la pantalla sigue visible un momento mientras se cambia de ruta.
+  const [guardado, setGuardado] = useState(false)
 
   const save = async (input: AppointmentInput) => {
     try {
       await onSubmit(input)
+      setGuardado(true)
     } catch (error) {
       if (applyApiErrors(error, form.setError)) {
         // Otro usuario pudo ocupar el horario: se vuelven a pedir las horas libres.
@@ -109,6 +112,9 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
   }
 
   const busy = isSubmitting || saving
+  // Al guardar se refrescan los horarios libres, y ya no incluyen la hora recién reservada. El formulario se sigue viendo
+  // mientras se guarda y durante el cambio de ruta: ahí no se avisa. Si la API rechaza la hora (422), el aviso vuelve.
+  const avisarNoDisponible = horaNoDisponible && !busy && !guardado
 
   return (
     <form noValidate onSubmit={submit} className="space-y-4 sm:space-y-6">
@@ -159,7 +165,7 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
               <FieldError errors={[errors.fecha]} />
             </Field>
 
-            <Field data-invalid={!!errors.hora || horaNoDisponible}>
+            <Field data-invalid={!!errors.hora || avisarNoDisponible}>
               <FieldLabel htmlFor="hora">Hora *</FieldLabel>
               <Controller
                 control={form.control}
@@ -170,7 +176,7 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
                     onValueChange={field.onChange}
                     disabled={!fecha || slots.isFetching || (slotsReady && options.length === 0)}
                   >
-                    <SelectTrigger id="hora" className="w-full" aria-invalid={!!errors.hora || horaNoDisponible}>
+                    <SelectTrigger id="hora" className="w-full" aria-invalid={!!errors.hora || avisarNoDisponible}>
                       <SelectValue
                         placeholder={
                           !fecha
@@ -187,7 +193,8 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
                       {/* La hora elegida se mantiene visible aunque ya no esté libre, para avisar. */}
                       {horaNoDisponible && (
                         <SelectItem value={hora} disabled>
-                          {hora} (no disponible)
+                          {hora}
+                          {avisarNoDisponible && ' (no disponible)'}
                         </SelectItem>
                       )}
                       {options.map((h) => (
@@ -210,7 +217,7 @@ export function AppointmentForm({ mode, appointment, defaults, onSubmit, onCance
               {slotsReady && !slots.data.mensaje && options.length === 0 && (
                 <FieldDescription>No quedan horarios libres ese día. Elija otra fecha.</FieldDescription>
               )}
-              {horaNoDisponible && !errors.hora && (
+              {avisarNoDisponible && !errors.hora && (
                 <FieldError>Las {hora} ya no están disponibles. Elija otra hora.</FieldError>
               )}
               <FieldError errors={[errors.hora]} />

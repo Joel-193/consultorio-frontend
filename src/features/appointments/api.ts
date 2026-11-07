@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { todayApi } from '@/lib/dates'
+import { avisarNoExiste, isNotFound } from '@/lib/not-found'
 import type { Paginated, Resource } from '@/types/api'
 import type {
   Agenda,
@@ -29,6 +30,8 @@ export const appointmentKeys = {
   list: (params: AppointmentListParams) => ['appointments', 'list', params] as const,
   detail: (id: number) => ['appointments', 'detail', id] as const,
   slots: (date: string) => ['appointments', 'slots', date] as const,
+  /** Citas pendientes dentro de un bloqueo: bajo `all`, para refrescarse al cambiar o reprogramar una cita. */
+  blockAffected: (blockId: number) => ['appointments', 'block-affected', blockId] as const,
 }
 
 /** `GET /appointments/agenda` del rango visible del calendario (máx. 62 días). */
@@ -87,6 +90,8 @@ export function useAppointment(id: number | null) {
     queryFn: ({ signal }) =>
       api.get<Resource<Appointment>>(`/appointments/${id}`, { signal }).then((r) => r.data),
     enabled: id !== null && Number.isInteger(id) && id > 0,
+    // Quien la usa muestra su propio mensaje: el 404 de la API viene en inglés.
+    meta: { handledStatuses: [404] },
   })
 }
 
@@ -143,7 +148,13 @@ export function useChangeAppointmentStatus() {
     networkMode: 'always',
     mutationFn: ({ id, input }: { id: number; input: StatusInput }) =>
       api.patch<Resource<Appointment>>(`/appointments/${id}/status`, input).then((r) => r.data),
+    meta: { handledStatuses: [404] },
     onSuccess: (appointment) => afterChange(appointment),
+    onError: (error) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      void afterChange()
+    },
   })
 }
 

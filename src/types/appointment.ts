@@ -54,6 +54,13 @@ export interface BusinessHour {
   hora_fin: string
 }
 
+/** Body de `POST` y `PUT /schedule/hours`. */
+export interface BusinessHourInput {
+  dia_semana: number
+  hora_inicio: string
+  hora_fin: string
+}
+
 /** Bloqueo de agenda / día no laborable (`/schedule/blocks`). */
 export interface ScheduleBlock {
   id: number
@@ -66,6 +73,30 @@ export interface ScheduleBlock {
   registrado_por?: { id: number; nombre: string }
   created_at: string
   updated_at: string
+}
+
+/** Body de `POST` y `PUT /schedule/blocks`. Sin horas: día completo. */
+export interface ScheduleBlockInput {
+  fecha_inicio: string
+  fecha_fin: string
+  motivo: string
+  hora_inicio?: string
+  hora_fin?: string
+}
+
+/** Cita de `citas_afectadas`: el médico la recibe con `patient`; el admin, solo con `id`, `fecha` y `hora`. */
+export type CitaAfectada = Pick<Appointment, 'id' | 'fecha' | 'hora'> & { patient?: Patient }
+
+/** Respuesta de `PUT /schedule/hours/{id}`; el `POST` no trae `citas_afectadas`. */
+export interface SavedHour {
+  data: BusinessHour
+  citas_afectadas?: CitaAfectada[]
+}
+
+/** Respuesta de `POST` y `PUT /schedule/blocks`. */
+export interface SavedBlock {
+  data: ScheduleBlock
+  citas_afectadas: CitaAfectada[]
 }
 
 /** `GET /appointments/agenda?from=&to=` */

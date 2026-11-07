@@ -11,6 +11,16 @@ export function AppointmentStatusBadge({ estado, className }: { estado: EstadoCi
   )
 }
 
+/** Cita programada que el horario de atención o un día no laborable ya no permiten (`GET /appointments/to-reschedule`). */
+export function PorReprogramarBadge({ motivo, className }: { motivo?: string; className?: string }) {
+  return (
+    <span className={cn('inline-flex flex-wrap items-center gap-1.5', className)}>
+      <Badge className="border-transparent bg-warning text-warning-foreground">Por reprogramar</Badge>
+      {motivo && <span className="text-xs text-muted-foreground">{motivo}</span>}
+    </span>
+  )
+}
+
 /** Marca para el paciente de una cita que fue eliminado (`patient.deleted_at` ≠ null). */
 export function DeletedPatientBadge({ className }: { className?: string }) {
   return (
@@ -30,6 +40,10 @@ export function AppointmentStatusLegend({ className }: { className?: string }) {
           {ESTADO_CITA_LABELS[estado]}
         </li>
       ))}
+      <li className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-warning" />
+        Por reprogramar
+      </li>
       <li className="flex items-center gap-1.5">
         <span className="size-2.5 rounded-full bg-bloqueo/40" />
         Bloqueo / no laborable

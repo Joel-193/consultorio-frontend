@@ -20,9 +20,9 @@ import { addMinutesToTime } from './agenda-utils'
 import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
 import { avisarNoExiste, isNotFound } from '@/lib/not-found'
 import type { Appointment } from '@/types/appointment'
-import { useAppointment, useRefreshAppointments } from './api'
+import { useAppointment, useRefreshAppointments, useToReschedule } from './api'
 import { AppointmentStatusDialog } from './AppointmentStatusDialog'
-import { AppointmentStatusBadge, DeletedPatientBadge } from './status'
+import { AppointmentStatusBadge, DeletedPatientBadge, PorReprogramarBadge } from './status'
 import { ACCIONES, type NuevoEstado } from './status-actions'
 
 interface AppointmentSheetProps {
@@ -73,6 +73,7 @@ function SheetBody({ initial, duration, from, onClose }: SheetBodyProps) {
   }, [noExiste, refresh, onClose])
 
   const cita = query.data ?? initial
+  const porReprogramar = useToReschedule().data?.find((c) => c.id === cita.id)
   const [pending, setPending] = useState<NuevoEstado | null>(null)
 
   const p = cita.patient
@@ -94,9 +95,10 @@ function SheetBody({ initial, duration, from, onClose }: SheetBodyProps) {
   return (
     <>
       <SheetHeader>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <AppointmentStatusBadge estado={cita.estado} />
           {p.deleted_at && <DeletedPatientBadge />}
+          {porReprogramar && cita.estado === 'programada' && <PorReprogramarBadge motivo={porReprogramar.motivo_reprogramar} />}
         </div>
         <SheetTitle className="text-lg">
           {p.apellidos} {p.nombres}

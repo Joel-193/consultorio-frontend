@@ -8,6 +8,9 @@ export interface AppointmentNavState {
   from?: string
 }
 
+/** Agenda en vista de día. Al navegar con `state: { irA: Date.now() }` se reinicia aunque ya esté abierta. */
+export const agendaDelDia = (fecha: string) => `/appointments?vista=timeGridDay&fecha=${fecha}`
+
 const DIAS_NO_LABORABLES = '/schedule/blocks'
 
 const safe = (value?: string) =>

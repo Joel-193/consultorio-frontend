@@ -27,6 +27,12 @@ export interface Appointment {
   updated_at: string
 }
 
+/** `GET /appointments/to-reschedule`: cita programada que el horario o un bloqueo ya no permiten. */
+export type CitaPorReprogramar = Appointment & {
+  /** `Día no laborable: <motivo>` o `Fuera del horario de atención`. */
+  motivo_reprogramar: string
+}
+
 /** Body de `POST /appointments`. */
 export interface AppointmentInput {
   patient_id: number

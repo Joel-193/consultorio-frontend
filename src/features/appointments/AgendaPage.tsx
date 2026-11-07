@@ -25,7 +25,7 @@ import {
   wallClock,
   type CitaEventProps,
 } from './agenda-utils'
-import { useAgenda, useRefreshAppointments, useRescheduleAppointment } from './api'
+import { useAgenda, useRefreshAppointments, useRescheduleAppointment, useToReschedule } from './api'
 import { AppointmentSheet } from './AppointmentSheet'
 import { AppointmentsTabs } from './AppointmentsTabs'
 import { AppointmentStatusLegend } from './status'
@@ -71,8 +71,23 @@ const nowKey = () => {
   return `${now.date}T${now.time}`
 }
 
-/** `/appointments`: calendario de citas, bloqueos y horario de atención. */
+/**
+ * `/appointments`: calendario de citas, bloqueos y horario de atención.
+ * La vista y la fecha se leen de la URL solo al montar. Con `state.irA` (p. ej. «Ver en la agenda» de la campana)
+ * se vuelve a montar para ir a esa fecha aunque la agenda ya esté abierta.
+ */
 export function AgendaPage() {
+  const irA = (useLocation().state as { irA?: number } | null)?.irA
+  const [ultimoIrA, setUltimoIrA] = useState(irA)
+  const [montaje, setMontaje] = useState(0)
+  if (irA !== undefined && irA !== ultimoIrA) {
+    setUltimoIrA(irA)
+    setMontaje(montaje + 1)
+  }
+  return <AgendaView key={montaje} />
+}
+
+function AgendaView() {
   const { user } = useAuth()
   const isMobile = useIsMobile()
   const navigate = useNavigate()
@@ -103,7 +118,12 @@ export function AgendaPage() {
   const refresh = useRefreshAppointments()
 
   const viewType = range?.viewType ?? initial.view
-  const events = useMemo(() => buildEvents(data, viewType, canManage, nowInZone()), [data, viewType, canManage])
+  const pendientes = useToReschedule().data
+  const porReprogramar = useMemo(() => new Set(pendientes?.map((c) => c.id)), [pendientes])
+  const events = useMemo(
+    () => buildEvents(data, viewType, canManage, nowInZone(), porReprogramar),
+    [data, viewType, canManage, porReprogramar],
+  )
   const businessHours = useMemo(() => (data ? toBusinessHours(data) : false), [data])
   const bounds = useMemo(() => gridBounds(data), [data])
   const listBlocks = viewType.startsWith('list') && range ? blocksInRange(data, range.from, range.to) : []

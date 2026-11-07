@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { useAuth } from '@/auth/useAuth'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { AppSidebar } from './AppSidebar'
 import { findNavItem } from './navigation'
@@ -66,6 +67,7 @@ function TopBar() {
           )}
           <h1 className="truncate text-base font-semibold sm:text-lg">{title}</h1>
         </div>
+        <NotificationBell />
         <ThemeToggle className="size-10 shrink-0 rounded-full" />
         <UserMenu />
       </header>

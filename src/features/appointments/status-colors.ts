@@ -15,3 +15,6 @@ export const ESTADO_CITA_VAR: Record<EstadoCita, { color: string; contrast: stri
   no_asistio: { color: 'var(--cita-no-asistio)', contrast: 'var(--cita-no-asistio-foreground)' },
   cancelada: { color: 'var(--cita-cancelada)', contrast: 'var(--cita-cancelada-foreground)' },
 }
+
+/** Cita programada que el horario o un bloqueo ya no permiten: mismo color que su distintivo. */
+export const POR_REPROGRAMAR_VAR = { color: 'var(--warning)', contrast: 'var(--warning-foreground)' }

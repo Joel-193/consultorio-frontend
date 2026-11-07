@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { todayApi } from '@/lib/dates'
 import type { ScheduleBlock } from '@/types/appointment'
 import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
 import { useDeleteScheduleBlock, useScheduleBlocks } from './api'
@@ -23,6 +24,7 @@ export function BlocksPage() {
   const query = useScheduleBlocks()
   const gestiona = can.manageSchedule(user?.rol)
   const veCitas = can.viewBlockAppointments(user?.rol)
+  const hoy = todayApi()
   const [sheet, setSheet] = useState<{ block?: ScheduleBlock } | null>(null)
   const [afectadas, setAfectadas] = useState<AffectedCita[] | null>(null)
 
@@ -63,7 +65,8 @@ export function BlocksPage() {
                         </span>
                       )}
                     </div>
-                    {veCitas && <PendingAppointments block={block} />}
+                    {/* Un bloqueo terminado no puede tener citas pendientes: no se consulta. */}
+                    {veCitas && block.fecha_fin >= hoy && <PendingAppointments block={block} />}
                   </li>
                 ))}
               </ul>

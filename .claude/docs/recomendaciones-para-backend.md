@@ -250,6 +250,7 @@ Reutilizar `affectedAppointments`, definir permisos por rol, agregar tests y act
 ## 2026-11-06 - La secretaria no tiene una lista de citas que quedaron fuera del horario
 **Estado:** Pendiente
 **Detectado en:** Horario de atención (RF26)
+**Prioridad:** el usuario decidió revisarla después del módulo de Embarazos.
 
 ### Problema
 Al editar o eliminar un turno, `citas_afectadas` solo llega a quien hace el cambio (admin o médico), en un aviso que
@@ -268,3 +269,24 @@ fuera del sistema. Si no lo hace, una paciente puede llegar a una hora sin atenc
 ### Al implementarlo
 Reutilizar la regla de `appointmentsLeftOutOfHours`, agregar tests por rol y actualizar `API.md`. El frontend mostraría la
 lista en Horario de atención, con «Reprogramar» para la secretaria.
+
+## 2026-11-06 - Incluir el conteo de citas afectadas en la lista de bloqueos
+**Estado:** Pendiente
+**Detectado en:** Días no laborables, citas por reprogramar (RF27)
+
+### Problema
+La pantalla muestra «N citas por reprogramar» en cada bloqueo. Para saber N, secretaria y médico hacen una llamada a
+`GET /schedule/blocks/{id}/affected-appointments` por cada bloqueo actual o futuro, aunque no abran ninguna lista. Hoy son
+pocos, pero el número de llamadas crece con cada bloqueo registrado y cada refresco al volver a la pestaña.
+
+### Opciones
+- **A (recomendada): agregar `citas_afectadas_count` a cada bloqueo de `GET /schedule/blocks`, solo para médico y secretaria.**
+  Una sola llamada para los contadores, y el endpoint actual queda para ver la lista al desplegarla. Desventaja: la regla por
+  horas depende de la duración de la cita, así que hay que cuidar no hacer una consulta por bloqueo en el servidor.
+- **B: incluir las citas completas en la lista.** Evita la segunda llamada. Desventaja: respuesta mucho más grande, con datos
+  de pacientes que casi nunca se abren.
+- **C: dejarlo así.** Sin cambios y suficiente con pocos bloqueos. Desventaja: el costo crece con los bloqueos.
+
+### Al implementarlo
+Omitir el campo para el admin (no tiene acceso a Citas), reutilizar la regla de `affectedAppointments`, agregar tests de
+conteo por rol y actualizar `API.md`. El frontend usaría el conteo y pediría `affected-appointments` solo al desplegar.

@@ -122,6 +122,8 @@ Visible para secretaria y médico. El médico también la ve porque así no pier
 
 - **Fuente:** `GET /schedule/blocks/{id}/affected-appointments`, una llamada por bloqueo al cargar la pantalla, porque la
   lista muestra cuántas citas tiene cada uno. Sin límite de fechas y con la misma regla que `citas_afectadas`.
+- **Solo bloqueos actuales y futuros:** se consultan los que terminan hoy o después, en la zona del consultorio. Un bloqueo
+  terminado no puede tener citas pendientes. Para evitar una llamada por bloqueo, se recomendó al backend incluir el conteo.
 - **Regla, solo en el backend:** cita `programada` y aún no terminada, en la zona del consultorio. Una cita en curso
   todavía cuenta. Las atendidas, canceladas, marcadas «No asistió» o ya terminadas no cuentan.
 
@@ -160,7 +162,7 @@ Cada cita de la lista:
 - **Móvil:** filas y bloqueos se apilan; sin tablas anchas.
 - **Diseño:** solo clases semánticas de `src/index.css`.
 
-## Excepción a la regla de `DataTable`
+## Excepción a la regla de `DataTable` (aprobada)
 
 Ninguna de las dos pantallas usa `components/data-table/`, igual que «Citas de hoy» en Inicio.
 
@@ -198,11 +200,9 @@ Propuestas durante el diseño y aprobadas por el usuario el 2026-11-06:
 
 Detalles visuales dentro del sistema de diseño, íconos y textos no fijados aquí.
 
-## Decisiones tomadas tras la revisión del spec (para revisar después)
+## Decisiones aprobadas tras la revisión
 
-El usuario pidió decidir lo dudoso con el criterio más conservador y anotarlo aquí. Se tomaron el 2026-11-06:
+Aprobadas por el usuario el 2026-11-06:
 
-- **Excepción a `DataTable`:** se aplica como está descrita. **Motivo:** los endpoints no paginan, ordenan ni filtran por
-  columna, y simularlo contradice `CLAUDE.md`. La excepción no quedó aprobada por separado: revisar.
+- **Excepción a `DataTable`:** los endpoints no paginan, ordenan ni filtran por columna, y simularlo contradice `CLAUDE.md`.
 - **Datos reducidos en la propia mutación**, no al mostrar el aviso: menos datos del admin en memoria.
-

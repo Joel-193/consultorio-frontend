@@ -14,6 +14,9 @@ export const DIAS_SEMANA = [
   { value: 7, label: 'Domingo' },
 ]
 
+/** Igual que `BusinessHour::MAX_TURNOS_POR_DIA` del backend. */
+export const MAX_TURNOS_POR_DIA = 8
+
 export const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** Al confirmar: las citas que queden fuera las informa la respuesta de la API. */
@@ -40,6 +43,17 @@ export function validateHours(inicio: string, fin: string, ctx: z.RefinementCtx)
   if (TIME_24H.test(start) && TIME_24H.test(end) && start >= end) {
     ctx.addIssue({ code: 'custom', path: ['hora_fin'], message: 'La hora de inicio debe ser anterior a la hora de fin.' })
   }
+}
+
+/** Turno del mismo día que se cruza con `inicio`–`fin` (horas `HH:mm`), sin contar el que se edita. */
+export function overlappingShift(
+  hours: { id: number; dia_semana: number; hora_inicio: string; hora_fin: string }[],
+  dia: number,
+  inicio: string,
+  fin: string,
+  ignoreId?: number,
+) {
+  return hours.find((h) => h.dia_semana === dia && h.id !== ignoreId && inicio < h.hora_fin && h.hora_inicio < fin)
 }
 
 /** `25/12/2026` o `24/12/2026 – 26/12/2026`. */

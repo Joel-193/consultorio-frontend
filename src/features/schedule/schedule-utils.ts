@@ -1,6 +1,7 @@
 import type { z } from 'zod'
-import { formatDate } from '@/lib/dates'
-import type { CitaAfectada, ScheduleBlock } from '@/types/appointment'
+import { parseISO } from 'date-fns'
+import { addDaysApi, formatDate } from '@/lib/dates'
+import type { CitaAfectada, EstadoBloqueo, ScheduleBlock } from '@/types/appointment'
 import type { Rol } from '@/types/user'
 
 /** Días en orden ISO, como `dia_semana`. Lista fija: un día sin turnos no llega en la API. */
@@ -85,4 +86,31 @@ export function toAffected(citas: CitaAfectada[], rol: Rol | undefined): Affecte
     hora_fin,
     ...(rol === 'medico' && patient && { paciente: patient.nombre_completo }),
   }))
+}
+
+export const ESTADO_BLOQUEO_LABELS: Record<EstadoBloqueo, string> = {
+  proximo: 'Próximo',
+  en_curso: 'En curso',
+  pasado: 'Terminado',
+}
+
+/** Lunes y domingo (`yyyy-MM-dd`) de la semana de `fecha`. */
+export function weekRange(fecha: string) {
+  const isoDay = (parseISO(fecha).getDay() + 6) % 7 // 0 = lunes
+  const from = addDaysApi(fecha, -isoDay)
+  return { from, to: addDaysApi(from, 6) }
+}
+
+/** `Doctor ausente hoy 10:00–11:00 · Compras` o `Doctor ausente el 12/11/2026 (todo el día) · Congreso`. */
+export function absenceSummary(block: ScheduleBlock, hoy: string) {
+  const cuando =
+    block.fecha_inicio <= hoy && block.fecha_fin >= hoy
+      ? block.fecha_inicio === block.fecha_fin
+        ? 'hoy'
+        : `hasta el ${formatDate(block.fecha_fin)}`
+      : block.fecha_inicio === block.fecha_fin
+        ? `el ${formatDate(block.fecha_inicio)}`
+        : `del ${formatDate(block.fecha_inicio)} al ${formatDate(block.fecha_fin)}`
+  const horas = block.dia_completo ? '(todo el día)' : `${block.hora_inicio}–${block.hora_fin}`
+  return `Doctor ausente ${cuando} ${horas} · ${block.motivo}`
 }

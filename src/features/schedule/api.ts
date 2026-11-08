@@ -9,10 +9,12 @@ import type {
   BusinessHour,
   BusinessHourInput,
   CitaAfectada,
+  EstadoBloqueo,
   SavedBlock,
   SavedHour,
   ScheduleBlock,
   ScheduleBlockInput,
+  TipoBloqueo,
 } from '@/types/appointment'
 import { toAffected } from './schedule-utils'
 
@@ -20,6 +22,16 @@ export const scheduleKeys = {
   all: ['schedule'] as const,
   hours: ['schedule', 'hours'] as const,
   blocks: ['schedule', 'blocks'] as const,
+  blockList: (filtros: BlockFilters) => ['schedule', 'blocks', filtros] as const,
+}
+
+/** Filtros de `GET /schedule/blocks`. Sin filtros: los que terminan hoy o después. */
+export interface BlockFilters {
+  tipo?: TipoBloqueo
+  estado?: EstadoBloqueo
+  from?: string
+  to?: string
+  search?: string
 }
 
 /** `GET /schedule/hours`. `networkMode: 'always'`: sin red debe fallar y avisarse, no pausarse en silencio. */
@@ -92,11 +104,13 @@ export function useDeleteBusinessHour() {
   })
 }
 
-/** `GET /schedule/blocks`: los que terminan hoy o después. Al volver a la pestaña, por si se crearon en otro equipo. */
-export function useScheduleBlocks() {
+/** `GET /schedule/blocks` con filtros. Al volver a la pestaña, por si se crearon en otro equipo. */
+export function useScheduleBlocks(filtros: BlockFilters = {}) {
   return useQuery<ScheduleBlock[]>({
-    queryKey: scheduleKeys.blocks,
-    queryFn: ({ signal }) => api.get<Resource<ScheduleBlock[]>>('/schedule/blocks', { signal }).then((r) => r.data),
+    queryKey: scheduleKeys.blockList(filtros),
+    queryFn: ({ signal }) =>
+      api.get<Resource<ScheduleBlock[]>>('/schedule/blocks', { query: { ...filtros }, signal }).then((r) => r.data),
+    placeholderData: (previous) => previous,
     networkMode: 'always',
     refetchOnWindowFocus: true,
   })
@@ -127,6 +141,22 @@ export function useSaveScheduleBlock() {
   })
 }
 
+/** `POST /schedule/blocks/{id}/end-now` («Terminar ahora»): acorta un bloqueo en curso hasta este momento. */
+export function useEndBlockNow() {
+  const afterChange = useAfterScheduleChange()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (id: number) => api.post<Resource<ScheduleBlock>>(`/schedule/blocks/${id}/end-now`).then((r) => r.data),
+    meta: SIN_AVISO_GLOBAL_404,
+    onSuccess: () => afterChange(),
+    onError: (error, id) => {
+      if (!isNotFound(error)) return
+      avisarNoExiste()
+      afterChange(id)
+    },
+  })
+}
+
 /** `DELETE /schedule/blocks/{id}`. */
 export function useDeleteScheduleBlock() {
   const afterChange = useAfterScheduleChange()
@@ -144,11 +174,12 @@ export function useDeleteScheduleBlock() {
 }
 
 /**
- * `GET /schedule/blocks/{id}/affected-appointments`. Se pide por bloqueo al cargar, no al desplegar, porque la lista
- * muestra cuántas citas tiene cada uno. `meta.silent`: su error se muestra junto al bloqueo.
+ * `GET /schedule/blocks/{id}/affected-appointments`. Solo al desplegar: el conteo ya viene en `citas_por_reprogramar`.
+ * `meta.silent`: su error se muestra junto al bloqueo.
  */
-export function useAffectedAppointments(blockId: number) {
+export function useAffectedAppointments(blockId: number, enabled = true) {
   return useQuery<Appointment[]>({
+    enabled,
     queryKey: appointmentKeys.blockAffected(blockId),
     queryFn: ({ signal }) =>
       api.get<Resource<Appointment[]>>(`/schedule/blocks/${blockId}/affected-appointments`, { signal }).then((r) => r.data),

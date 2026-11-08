@@ -49,6 +49,7 @@
     --color-cita-cancelada: var(--cita-cancelada);
     --color-cita-cancelada-foreground: var(--cita-cancelada-foreground);
     --color-bloqueo: var(--bloqueo);
+    --color-ausencia: var(--ausencia);
     /* Color del evento actual de FullCalendar (lo fija cada cita con `color`) */
     --color-event: var(--fc-event-color);
     --color-event-contrast: var(--fc-event-contrast-color);
@@ -120,6 +121,8 @@
     --cita-cancelada: oklch(0.6 0.02 245);
     --cita-cancelada-foreground: oklch(0.985 0.005 245);
     --bloqueo: oklch(0.56 0.21 25);
+    /* Ausencia del doctor (cierre del consultorio = --bloqueo) */
+    --ausencia: oklch(0.52 0.17 300);
 
     --chart-1: oklch(0.55 0.13 240);
     --chart-2: oklch(0.62 0.11 190);
@@ -178,6 +181,7 @@
     --cita-cancelada: oklch(0.55 0.02 245);
     --cita-cancelada-foreground: oklch(0.96 0.005 245);
     --bloqueo: oklch(0.68 0.18 22);
+    --ausencia: oklch(0.72 0.14 300);
 
     --chart-1: oklch(0.72 0.12 230);
     --chart-2: oklch(0.72 0.1 190);

@@ -12,7 +12,7 @@ import { SheetFooter } from '@/components/ui/sheet'
 import { todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
 import { isNotFound } from '@/lib/not-found'
-import type { ScheduleBlock, ScheduleBlockInput } from '@/types/appointment'
+import type { ScheduleBlock, ScheduleBlockInput, TipoBloqueo } from '@/types/appointment'
 import { useSaveScheduleBlock } from './api'
 import { type AffectedCita, normalizeTime, validateHours } from './schedule-utils'
 import { ScheduleSheet } from './ScheduleSheet'
@@ -50,6 +50,8 @@ type FormValues = z.infer<ReturnType<typeof blockSchema>>
 
 interface BlockSheetProps {
   open: boolean
+  /** Cierre del consultorio (admin, siempre días completos) o ausencia del doctor (por días u horas). */
+  tipo: TipoBloqueo
   /** Bloqueo que se edita; sin él, se crea uno. */
   block?: ScheduleBlock
   onClose: () => void
@@ -57,28 +59,41 @@ interface BlockSheetProps {
   onSaved: (citas: AffectedCita[]) => void
 }
 
-/** Crear o editar un día no laborable. */
-export function BlockSheet({ open, block, onClose, onSaved }: BlockSheetProps) {
+const TITULOS: Record<TipoBloqueo, { nuevo: string; editar: string }> = {
+  cierre_consultorio: { nuevo: 'Nuevo cierre del consultorio', editar: 'Editar cierre del consultorio' },
+  ausencia_medico: { nuevo: 'Nuevo bloqueo de agenda', editar: 'Editar bloqueo de agenda' },
+}
+
+/** Crear o editar un cierre del consultorio (admin) o un bloqueo de agenda del doctor. */
+export function BlockSheet({ open, tipo, block, onClose, onSaved }: BlockSheetProps) {
   const save = useSaveScheduleBlock()
   return (
     <ScheduleSheet
       open={open}
-      title={block ? 'Editar día no laborable' : 'Nuevo día no laborable'}
-      description="Las citas ya agendadas dentro del bloqueo no se cancelan."
+      title={block ? TITULOS[tipo].editar : TITULOS[tipo].nuevo}
+      description={
+        block?.estado === 'en_curso'
+          ? 'Ya empezó: puede cambiar el fin y el motivo, pero no el inicio.'
+          : 'Las citas ya agendadas dentro del bloqueo no se cancelan.'
+      }
       busy={save.isPending}
       onClose={onClose}
     >
-      <BlockForm block={block} save={save} onClose={onClose} onSaved={onSaved} />
+      <BlockForm tipo={tipo} block={block} save={save} onClose={onClose} onSaved={onSaved} />
     </ScheduleSheet>
   )
 }
 
 function BlockForm({
+  tipo,
   block,
   save,
   onClose,
   onSaved,
-}: Pick<BlockSheetProps, 'block' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveScheduleBlock> }) {
+}: Pick<BlockSheetProps, 'tipo' | 'block' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveScheduleBlock> }) {
+  const esCierre = tipo === 'cierre_consultorio'
+  // En curso: el inicio (fecha, hora y tipo de duración) queda fijo; la API también lo rechaza.
+  const enCurso = block?.estado === 'en_curso'
   const form = useForm<FormValues>({
     resolver: zodResolver(blockSchema(block ? 'edit' : 'create')),
     defaultValues: {
@@ -115,7 +130,7 @@ function BlockForm({
       fecha_inicio: values.fecha_inicio,
       fecha_fin: values.fecha_fin,
       motivo: values.motivo.trim(),
-      ...(values.duracion === 'horas' && {
+      ...(!esCierre && values.duracion === 'horas' && {
         hora_inicio: normalizeTime(values.hora_inicio),
         hora_fin: normalizeTime(values.hora_fin),
       }),
@@ -132,6 +147,7 @@ function BlockForm({
           <Input
             id="fecha_inicio"
             type="date"
+            readOnly={enCurso}
             min={block ? undefined : todayApi()}
             aria-invalid={!!errors.fecha_inicio}
             {...form.register('fecha_inicio', {
@@ -150,13 +166,16 @@ function BlockForm({
           <Input id="fecha_fin" type="date" aria-invalid={!!errors.fecha_fin} {...form.register('fecha_fin')} />
           <FieldError errors={[errors.fecha_fin]} />
         </Field>
+        {esCierre ? (
+          <FieldDescription>Los cierres del consultorio son siempre por días completos.</FieldDescription>
+        ) : (
         <Field>
           <FieldLabel htmlFor="duracion">Duración *</FieldLabel>
           <Controller
             control={form.control}
             name="duracion"
             render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
+              <Select value={field.value} onValueChange={field.onChange} disabled={enCurso}>
                 <SelectTrigger id="duracion" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -169,15 +188,19 @@ function BlockForm({
           />
           {porHoras && <FieldDescription>Las horas aplican a cada día del rango.</FieldDescription>}
         </Field>
-        {porHoras && (
+        )}
+        {!esCierre && porHoras && (
           <div className="grid grid-cols-2 gap-4">
-            <TimeField form={form} name="hora_inicio" other="hora_fin" label="Inicio" />
+            <TimeField form={form} name="hora_inicio" other="hora_fin" label="Inicio" readOnly={enCurso} />
             <TimeField form={form} name="hora_fin" other="hora_inicio" label="Fin" />
           </div>
         )}
         <Field data-invalid={!!errors.motivo}>
           <FieldLabel htmlFor="motivo">Motivo *</FieldLabel>
           <Input id="motivo" aria-invalid={!!errors.motivo} {...form.register('motivo')} />
+          <FieldDescription>
+            {esCierre ? 'Feriado, vacaciones, cierre por mantenimiento' : 'Vacaciones, congreso, salida personal'}
+          </FieldDescription>
           <FieldError errors={[errors.motivo]} />
         </Field>
       </FieldGroup>
@@ -194,7 +217,7 @@ function BlockForm({
         open={pending !== null}
         onOpenChange={(next) => !next && setPending(null)}
         pending={save.isPending}
-        title="¿Guardar los cambios del día no laborable?"
+        title={esCierre ? '¿Guardar los cambios del cierre?' : '¿Guardar los cambios del bloqueo?'}
         description={<span className="block">Las citas ya agendadas dentro del bloqueo no se cancelan.</span>}
         confirmLabel="Guardar cambios"
         onConfirm={() => {

@@ -61,9 +61,10 @@ function blockDays(block: ScheduleBlock, from: string, to: string) {
   return days
 }
 
-/** Texto del bloqueo con sus horas si no es de día completo. */
+/** Texto del bloqueo con sus horas si no es de día completo. Las ausencias del doctor se distinguen de los cierres. */
 export function blockLabel(block: ScheduleBlock) {
-  return block.dia_completo ? block.motivo : `${block.motivo} (${block.hora_inicio}–${block.hora_fin})`
+  const motivo = block.tipo === 'ausencia_medico' ? `Doctor ausente: ${block.motivo}` : block.motivo
+  return block.dia_completo ? motivo : `${motivo} (${block.hora_inicio}–${block.hora_fin})`
 }
 
 /**
@@ -78,6 +79,8 @@ function blockEvents(agenda: Agenda, monthView: boolean): EventInput[] {
         id: `bloqueo-${block.id}-${day}`,
         title: blockLabel(block),
         display: 'background',
+        // Cierre del consultorio y ausencia del doctor con colores distintos (tokens de index.css).
+        color: block.tipo === 'ausencia_medico' ? 'var(--ausencia)' : 'var(--bloqueo)',
         overlap: false,
         extendedProps: { tipo: 'bloqueo' as const, block },
       }

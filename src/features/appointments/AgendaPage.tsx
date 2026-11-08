@@ -30,6 +30,7 @@ import {
 import { useAgenda, useRefreshAppointments, useRescheduleAppointment, useToReschedule } from './api'
 import { AppointmentSheet } from './AppointmentSheet'
 import { AppointmentsTabs } from './AppointmentsTabs'
+import { TodayAbsencesNotice } from '@/features/schedule/TodayAbsencesNotice'
 import { AppointmentStatusLegend } from './status'
 
 /** PC: semana (inicial), día y mes. */
@@ -232,6 +233,8 @@ function AgendaView() {
           <ErrorState message={agenda.error.message} onRetry={() => void agenda.refetch()} />
         </div>
       )}
+
+      <TodayAbsencesNotice className="mb-3" />
 
       {listBlocks.length > 0 && (
         <Alert className="mb-3 border-bloqueo/40 bg-bloqueo/10">

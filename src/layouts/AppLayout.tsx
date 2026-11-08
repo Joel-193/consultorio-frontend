@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/useAuth'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { AppSidebar } from './AppSidebar'
-import { findNavItem } from './navigation'
+import { findNavItem, navLabel } from './navigation'
 import { UserMenu } from './UserMenu'
 
 /**
@@ -42,8 +42,9 @@ export function AppLayout() {
 function TopBar() {
   const { pathname } = useLocation()
   const { toggleSidebar, isMobile } = useSidebar()
+  const { user } = useAuth()
   const item = findNavItem(pathname)
-  const title = item?.label ?? 'Página no encontrada'
+  const title = item ? navLabel(item, user?.rol) : 'Página no encontrada'
   const Icon = item?.icon
 
   return (

@@ -74,15 +74,26 @@ export interface BusinessHourInput {
   hora_fin: string
 }
 
+/** `cierre_consultorio`: lo crea el admin, días completos. `ausencia_medico`: el médico, por días u horas. */
+export type TipoBloqueo = 'cierre_consultorio' | 'ausencia_medico'
+
+/** Calculado por la API con la hora de Guayaquil. */
+export type EstadoBloqueo = 'proximo' | 'en_curso' | 'pasado'
+
 /** Bloqueo de agenda / día no laborable (`/schedule/blocks`). */
 export interface ScheduleBlock {
   id: number
+  tipo: TipoBloqueo
+  estado: EstadoBloqueo
   fecha_inicio: string
   fecha_fin: string
   dia_completo: boolean
   hora_inicio: string | null
   hora_fin: string | null
   motivo: string
+  /** Solo en `GET /schedule/blocks`, para médico y secretaria. */
+  citas_por_reprogramar?: number
+  /** Quién lo creó. */
   registrado_por?: { id: number; nombre: string }
   created_at: string
   updated_at: string

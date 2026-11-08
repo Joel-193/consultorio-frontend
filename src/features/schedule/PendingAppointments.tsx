@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDownIcon, RotateCwIcon } from 'lucide-react'
+import { CalendarClockIcon, ChevronDownIcon, RotateCwIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { can } from '@/auth/permissions'
@@ -13,12 +13,16 @@ import { cn } from '@/lib/utils'
 import type { ScheduleBlock } from '@/types/appointment'
 import { scheduleKeys, useAffectedAppointments } from './api'
 
-/** Citas por reprogramar de un bloqueo. Un error nunca parece un cero. */
+/**
+ * Citas por reprogramar de un bloqueo. El número viene en la lista (`citas_por_reprogramar`); el detalle se pide
+ * al desplegar. Un error nunca parece un cero.
+ */
 export function PendingAppointments({ block }: { block: ScheduleBlock }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const query = useAffectedAppointments(block.id)
   const [abierta, setAbierta] = useState(false)
+  const query = useAffectedAppointments(block.id, abierta)
+  const total = query.data?.length ?? block.citas_por_reprogramar ?? 0
 
   // El bloqueo se eliminó en otro equipo: la lista está atrasada, no hay nada que revisar.
   const noExiste = isNotFound(query.error)
@@ -39,20 +43,26 @@ export function PendingAppointments({ block }: { block: ScheduleBlock }) {
       </div>
     )
   }
-  if (!query.data) return <Skeleton className="h-5 w-48" />
-
-  const citas = query.data
-  if (citas.length === 0) return <p className="text-sm text-muted-foreground">Sin citas por reprogramar</p>
+  if (total === 0) return <p className="text-sm text-muted-foreground">Sin citas por reprogramar</p>
 
   const reprograma = can.manageAppointments(user?.rol)
+  const citas = query.data ?? []
 
   return (
     <div className="space-y-2">
-      <Button variant="outline" size="sm" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
-        {citas.length === 1 ? '1 cita por reprogramar' : `${citas.length} citas por reprogramar`}
+      <Button
+        variant="outline"
+        size="sm"
+        className="border-warning/50 text-foreground"
+        aria-expanded={abierta}
+        onClick={() => setAbierta(!abierta)}
+      >
+        <CalendarClockIcon className="text-warning" />
+        {total === 1 ? '1 cita por reprogramar' : `${total} citas por reprogramar`}
         <ChevronDownIcon className={cn('transition-transform', abierta && 'rotate-180')} />
       </Button>
-      {abierta && (
+      {abierta && !query.data && <Skeleton className="h-12 w-full" />}
+      {abierta && query.data && (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {citas.map((cita) => (
             <li key={cita.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">

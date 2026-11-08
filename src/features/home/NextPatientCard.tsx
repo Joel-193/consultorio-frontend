@@ -20,7 +20,7 @@ interface NextPatientCardProps {
 /** Tarjeta «Próxima paciente» del médico. */
 export function NextPatientCard({ cita, onNoShow }: NextPatientCardProps) {
   const { user } = useAuth()
-  const retrasada = !!cita && cita.hora < nowInZone().time
+  const retrasada = !!cita && cita.hora_inicio < nowInZone().time
 
   return (
     <section aria-labelledby="proxima-titulo">
@@ -34,7 +34,7 @@ export function NextPatientCard({ cita, onNoShow }: NextPatientCardProps) {
           {cita ? (
             <div className="space-y-4">
               <div className="flex items-baseline gap-3">
-                <span className="text-2xl font-semibold tabular-nums">{cita.hora}</span>
+                <span className="text-2xl font-semibold tabular-nums">{cita.hora_inicio}</span>
                 <div className="min-w-0">
                   <p className="truncate font-medium">{cita.patient.nombre_completo}</p>
                   <p className="text-sm text-muted-foreground">{cita.patient.numero_historia}</p>

@@ -17,10 +17,12 @@ import { ApiError } from '@/lib/api'
 import { addDaysApi, formatDate, formatDateLong, minutesToTime, nowInZone, ZONA_HORARIA, zonedDate } from '@/lib/dates'
 import type { Appointment } from '@/types/appointment'
 import {
+  addMinutesToTime,
   blockLabel,
   blocksInRange,
   buildEvents,
   gridBounds,
+  SLOT_MINUTES,
   toBusinessHours,
   wallClock,
   type CitaEventProps,
@@ -109,8 +111,7 @@ function AgendaView() {
   const [range, setRange] = useState<VisibleRange | null>(null)
   const agenda = useAgenda(range && { from: range.from, to: range.to })
   const data = agenda.data
-  const duration = data?.duracion_cita ?? 30
-  const slot = `${minutesToTime(duration)}:00`
+  const slot = `${minutesToTime(SLOT_MINUTES)}:00`
 
   const [selected, setSelected] = useState<Appointment | null>(null)
   const [drop, setDrop] = useState<PendingDrop | null>(null)
@@ -161,10 +162,6 @@ function AgendaView() {
     return `${fecha}T${hora}` >= nowKey()
   }, [])
 
-  const selectAllow = useCallback(
-    (span: DateSpanApi) => isFuture(span) && span.end.getTime() - span.start.getTime() <= duration * 60_000,
-    [isFuture, duration],
-  )
 
   const handleSelect = useCallback(
     (info: DateSelectInfo) => {
@@ -194,13 +191,14 @@ function AgendaView() {
   const confirmDrop = async () => {
     if (!drop) return
     try {
-      await reschedule.mutateAsync({ id: drop.cita.id, input: { fecha: drop.fecha, hora: drop.hora } })
-      toast.success(`Cita reprogramada al ${formatDate(drop.fecha)} a las ${drop.hora}.`)
+      const horaFin = addMinutesToTime(drop.hora, drop.cita.duracion_minutos)
+      await reschedule.mutateAsync({ id: drop.cita.id, input: { fecha: drop.fecha, hora_inicio: drop.hora, hora_fin: horaFin } })
+      toast.success(`Cita reprogramada al ${formatDate(drop.fecha)} de ${drop.hora} a ${horaFin}.`)
     } catch (error) {
       drop.revert()
       // 422 (horario ocupado, bloqueo...): el mensaje de la API. Los demás ya los muestra el toast global.
       if (error instanceof ApiError && error.isValidation) {
-        toast.error(error.fieldError('hora') ?? error.fieldError('fecha') ?? error.message)
+        toast.error(error.fieldError('hora_inicio') ?? error.fieldError('hora_fin') ?? error.fieldError('fecha') ?? error.message)
       }
       // Puede que otro usuario haya cambiado la agenda: se vuelve a consultar.
       void refresh()
@@ -293,7 +291,7 @@ function AgendaView() {
         selectMirror
         selectConstraint="businessHours"
         selectOverlap={false}
-        selectAllow={selectAllow}
+        selectAllow={isFuture}
         select={handleSelect}
       />
 
@@ -304,7 +302,7 @@ function AgendaView() {
         </p>
       )}
 
-      <AppointmentSheet appointment={selected} onClose={() => setSelected(null)} duration={duration} from={from} />
+      <AppointmentSheet appointment={selected} onClose={() => setSelected(null)} from={from} />
 
       <ConfirmDialog
         open={drop !== null}
@@ -322,11 +320,11 @@ function AgendaView() {
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt>Antes:</dt>
                 <dd className="text-foreground first-letter:uppercase">
-                  {formatDateLong(drop.cita.fecha)} · {drop.cita.hora}
+                  {formatDateLong(drop.cita.fecha)} · {drop.cita.hora_inicio}–{drop.cita.hora_fin}
                 </dd>
                 <dt>Ahora:</dt>
                 <dd className="font-medium text-foreground first-letter:uppercase">
-                  {formatDateLong(drop.fecha)} · {drop.hora}
+                  {formatDateLong(drop.fecha)} · {drop.hora}–{addMinutesToTime(drop.hora, drop.cita.duracion_minutos)}
                 </dd>
               </dl>
               <p>Si cancela, la cita vuelve a su lugar.</p>

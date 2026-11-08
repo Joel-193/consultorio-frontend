@@ -115,11 +115,16 @@ export function useAppointment(id: number | null) {
 }
 
 /** `GET /schedule/available-slots?date=` para el selector de hora. */
-export function useAvailableSlots(date: string) {
+export function useAvailableSlots(date: string, ignoreAppointmentId?: number) {
   return useQuery({
-    queryKey: appointmentKeys.slots(date),
+    queryKey: [...appointmentKeys.slots(date), ignoreAppointmentId ?? null],
     queryFn: ({ signal }) =>
-      api.get<Resource<AvailableSlots>>('/schedule/available-slots', { query: { date }, signal }).then((r) => r.data),
+      api
+        .get<Resource<AvailableSlots>>('/schedule/available-slots', {
+          query: { date, ...(ignoreAppointmentId && { ignore_appointment_id: ignoreAppointmentId }) },
+          signal,
+        })
+        .then((r) => r.data),
     enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
     staleTime: 0,
   })

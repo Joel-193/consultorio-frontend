@@ -9,6 +9,8 @@ export interface CitaNotificada {
   fecha: string
   /** `HH:mm` */
   hora: string
+  /** Desde el 08/11/2026; las notificaciones anteriores no lo traen. */
+  hora_fin?: string | null
   paciente?: string
 }
 

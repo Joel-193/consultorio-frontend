@@ -14,7 +14,12 @@ export interface Appointment {
   /** `yyyy-MM-dd` */
   fecha: string
   /** `HH:mm` (24 h) */
-  hora: string
+  hora_inicio: string
+  /** `HH:mm` (24 h), posterior al inicio. */
+  hora_fin: string
+  duracion_minutos: number
+  /** `null` en citas sin tipo (las anteriores al tipo de consulta). */
+  consultation_type: { id: number; nombre: string } | null
   motivo: string | null
   estado: EstadoCita
   observaciones: string | null
@@ -36,8 +41,10 @@ export type CitaPorReprogramar = Appointment & {
 /** Body de `POST /appointments`. */
 export interface AppointmentInput {
   patient_id: number
+  consultation_type_id: number | null
   fecha: string
-  hora: string
+  hora_inicio: string
+  hora_fin: string
   motivo: string | null
   observaciones: string | null
 }
@@ -91,7 +98,7 @@ export interface ScheduleBlockInput {
 }
 
 /** Cita de `citas_afectadas`: el médico la recibe con `patient`; el admin, solo con `id`, `fecha` y `hora`. */
-export type CitaAfectada = Pick<Appointment, 'id' | 'fecha' | 'hora'> & { patient?: Patient }
+export type CitaAfectada = Pick<Appointment, 'id' | 'fecha' | 'hora_inicio' | 'hora_fin'> & { patient?: Patient }
 
 /** Respuesta de `PUT /schedule/hours/{id}`; el `POST` no trae `citas_afectadas`. */
 export interface SavedHour {
@@ -109,16 +116,23 @@ export interface SavedBlock {
 export interface Agenda {
   desde: string
   hasta: string
+  /** Duración por defecto; cada cita trae su `hora_fin`. */
   duracion_cita: number
   horarios: BusinessHour[]
   citas: Appointment[]
   bloqueos: ScheduleBlock[]
 }
 
-/** `GET /schedule/available-slots?date=` */
+/** `GET /schedule/available-slots?date=&ignore_appointment_id=` */
 export interface AvailableSlots {
   fecha: string
+  /** Duración por defecto (min) si el tipo de consulta no sugiere una. */
   duracion_cita: number
+  paso_minutos: number
+  duracion_minima: number
+  /** Inicios libres cada `paso_minutos`. */
   horarios: string[]
+  /** Rangos libres: el fin de una cita llega como máximo al `fin` del rango de su inicio. */
+  intervalos: { inicio: string; fin: string }[]
   mensaje: string | null
 }

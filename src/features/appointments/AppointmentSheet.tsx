@@ -7,6 +7,7 @@ import {
   PhoneIcon,
   UserIcon,
   type LucideIcon,
+  StethoscopeIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -16,8 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
-import { addMinutesToTime } from './agenda-utils'
-import { formatDateLong, formatDateTime, todayApi } from '@/lib/dates'
+import { formatDateLong, formatDateTime, formatDuration, todayApi } from '@/lib/dates'
 import { avisarNoExiste, isNotFound } from '@/lib/not-found'
 import type { Appointment } from '@/types/appointment'
 import { useAppointment, useRefreshAppointments, useToReschedule } from './api'
@@ -29,14 +29,12 @@ interface AppointmentSheetProps {
   /** Cita que se abrió (del calendario o del listado); null = cerrado. */
   appointment: Appointment | null
   onClose: () => void
-  /** Duración de la cita en minutos (para mostrar la hora de fin). */
-  duration?: number
   /** URL a la que vuelven la reprogramación, la consulta y la ficha. */
   from: string
 }
 
 /** Panel lateral con el detalle de una cita y sus acciones según el rol y el estado. */
-export function AppointmentSheet({ appointment, onClose, duration, from }: AppointmentSheetProps) {
+export function AppointmentSheet({ appointment, onClose, from }: AppointmentSheetProps) {
   return (
     <Sheet open={appointment !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Sin foco automático en el primer botón (sería «Cancelar cita»). */}
@@ -45,7 +43,7 @@ export function AppointmentSheet({ appointment, onClose, duration, from }: Appoi
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {appointment && (
-          <SheetBody key={appointment.id} initial={appointment} duration={duration} from={from} onClose={onClose} />
+          <SheetBody key={appointment.id} initial={appointment} from={from} onClose={onClose} />
         )}
       </SheetContent>
     </Sheet>
@@ -54,12 +52,11 @@ export function AppointmentSheet({ appointment, onClose, duration, from }: Appoi
 
 interface SheetBodyProps {
   initial: Appointment
-  duration?: number
   from: string
   onClose: () => void
 }
 
-function SheetBody({ initial, duration, from, onClose }: SheetBodyProps) {
+function SheetBody({ initial, from, onClose }: SheetBodyProps) {
   const { user } = useAuth()
   const query = useAppointment(initial.id)
   const refresh = useRefreshAppointments()
@@ -104,13 +101,15 @@ function SheetBody({ initial, duration, from, onClose }: SheetBodyProps) {
           {p.apellidos} {p.nombres}
         </SheetTitle>
         <SheetDescription className="first-letter:uppercase">
-          {formatDateLong(cita.fecha)} · {cita.hora}
-          {duration ? ` – ${addMinutesToTime(cita.hora, duration)}` : ''}
+          {formatDateLong(cita.fecha)} · {cita.hora_inicio}–{cita.hora_fin} ({formatDuration(cita.duracion_minutos)})
         </SheetDescription>
       </SheetHeader>
 
       <div className="space-y-4 px-4 text-sm">
         <dl className="space-y-2">
+          <Row icon={StethoscopeIcon} label="Tipo de consulta">
+            {cita.consultation_type?.nombre ?? 'Sin tipo'}
+          </Row>
           <Row icon={IdCardIcon} label="Cédula / historia">
             {p.cedula} · {p.numero_historia}
           </Row>

@@ -118,7 +118,7 @@ export function ConsultationCreatePage() {
         defaultMotivo={c?.motivo ?? undefined}
         context={
           c
-            ? `Cita del ${formatDate(c.fecha)} a las ${c.hora}. Al registrar la consulta, la cita queda como atendida.`
+            ? `Cita del ${formatDate(c.fecha)} de ${c.hora_inicio} a ${c.hora_fin}. Al registrar la consulta, la cita queda como atendida.`
             : undefined
         }
         onCancel={() => navigate(from, { state: { list } })}

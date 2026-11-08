@@ -40,7 +40,7 @@ export function AffectedAppointmentsDialog({ citas, title, causa, onClose }: Aff
                   <li key={cita.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <span className="min-w-0">
                       <span className="block tabular-nums">
-                        {formatDate(cita.fecha)} · {cita.hora}
+                        {formatDate(cita.fecha)} · {cita.hora_inicio}–{cita.hora_fin}
                       </span>
                       {cita.paciente && <span className="block truncate text-sm text-muted-foreground">{cita.paciente}</span>}
                     </span>

@@ -23,13 +23,16 @@ export function toBusinessHours(agenda: Agenda): BusinessHoursInput {
   }))
 }
 
+/** Paso de la grilla: igual que el de las horas de inicio y fin de las citas. */
+export const SLOT_MINUTES = 15
+
 /**
  * Inicio y fin de la grilla horaria: abarca los turnos de atención y también las citas
  * del rango visible, para que ninguna quede oculta si el horario cambió.
- * Se redondea a la duración de la cita para que las franjas coincidan con los horarios libres.
+ * Se redondea a 30 min para que la grilla empiece en una hora "redonda".
  */
 export function gridBounds(agenda: Agenda | undefined) {
-  const step = agenda?.duracion_cita ?? 30
+  const step = 30
   const starts: number[] = []
   const ends: number[] = []
   for (const h of agenda?.horarios ?? []) {
@@ -37,8 +40,8 @@ export function gridBounds(agenda: Agenda | undefined) {
     ends.push(timeToMinutes(h.hora_fin))
   }
   for (const c of agenda?.citas ?? []) {
-    starts.push(timeToMinutes(c.hora))
-    ends.push(timeToMinutes(c.hora) + step)
+    starts.push(timeToMinutes(c.hora_inicio))
+    ends.push(timeToMinutes(c.hora_fin))
   }
   if (starts.length === 0) return { slotMinTime: '08:00', slotMaxTime: '18:00' }
   const min = Math.floor(Math.min(...starts) / step) * step
@@ -105,13 +108,14 @@ function citaEvents(
   return agenda.citas.map((cita) => {
     const pendiente = cita.estado === 'programada' && porReprogramar.has(cita.id)
     const { color, contrast } = pendiente ? POR_REPROGRAMAR_VAR : ESTADO_CITA_VAR[cita.estado]
-    const draggable = canDrag && cita.estado === 'programada' && `${cita.fecha}T${cita.hora}` > nowKey
+    const draggable = canDrag && cita.estado === 'programada' && `${cita.fecha}T${cita.hora_inicio}` > nowKey
     const nombre = cita.patient.deleted_at ? `${cita.patient.nombre_completo} (eliminado)` : cita.patient.nombre_completo
+    const conTipo = cita.consultation_type ? `${nombre} · ${cita.consultation_type.nombre}` : nombre
     return {
       id: String(cita.id),
-      title: pendiente ? `${nombre} · Por reprogramar` : nombre,
-      start: `${cita.fecha}T${cita.hora}:00`,
-      end: `${cita.fecha}T${addMinutesToTime(cita.hora, agenda.duracion_cita)}:00`,
+      title: pendiente ? `${conTipo} · Por reprogramar` : conTipo,
+      start: `${cita.fecha}T${cita.hora_inicio}:00`,
+      end: `${cita.fecha}T${cita.hora_fin}:00`,
       color,
       contrastColor: contrast,
       startEditable: draggable,

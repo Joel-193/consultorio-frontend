@@ -58,7 +58,7 @@ export function PendingAppointments({ block }: { block: ScheduleBlock }) {
             <li key={cita.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm tabular-nums">
-                  {formatDate(cita.fecha)} · {cita.hora}
+                  {formatDate(cita.fecha)} · {cita.hora_inicio}–{cita.hora_fin}
                 </p>
                 <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                   <span className="min-w-0 break-words">{cita.patient.nombre_completo}</span>

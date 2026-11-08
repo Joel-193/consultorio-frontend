@@ -71,16 +71,18 @@ export function blockHours(block: ScheduleBlock) {
 export interface AffectedCita {
   id: number
   fecha: string
-  hora: string
+  hora_inicio: string
+  hora_fin: string
   paciente?: string
 }
 
 /** Conserva solo lo que se muestra. Aunque la API ya reduce la cita del admin, aquí tampoco se le deja pasar nada más. */
 export function toAffected(citas: CitaAfectada[], rol: Rol | undefined): AffectedCita[] {
-  return citas.map(({ id, fecha, hora, patient }) => ({
+  return citas.map(({ id, fecha, hora_inicio, hora_fin, patient }) => ({
     id,
     fecha,
-    hora,
+    hora_inicio,
+    hora_fin,
     ...(rol === 'medico' && patient && { paciente: patient.nombre_completo }),
   }))
 }

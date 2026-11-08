@@ -39,7 +39,9 @@ export interface BlockFilters {
   estado?: EstadoBloqueo | 'vigente'
   from?: string
   to?: string
-  periodo?: PeriodoBloqueo
+  /** `auto`: la API usa el primero de `periodos` (separados por coma) que tenga bloqueos, y lo devuelve en `periodo`. */
+  periodo?: PeriodoBloqueo | 'auto'
+  periodos?: string
   hacia?: 'adelante' | 'atras'
   search?: string
   /** Solo los registrados por el usuario. */
@@ -74,7 +76,7 @@ export function useBlockPages(filtros: BlockFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...scheduleKeys.blockList(filtros), 'pages'],
     queryFn: ({ pageParam, signal }) =>
-      api.get<Paginated<ScheduleBlock>>('/schedule/blocks', {
+      api.get<Paginated<ScheduleBlock> & { periodo?: PeriodoBloqueo }>('/schedule/blocks', {
         query: { ...filtros, page: pageParam, per_page: POR_PAGINA },
         signal,
       }),

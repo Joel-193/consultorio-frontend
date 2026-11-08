@@ -1,18 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2Icon, SaveIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { Controller, useForm, useWatch, type Path } from 'react-hook-form'
 import { z } from 'zod'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { ControlFields } from '@/features/pregnancies/ControlFields'
+import {
+  controlSchema,
+  emptyControlValues,
+  hasControlData,
+  toControlInput,
+  type ControlValues,
+} from '@/features/pregnancies/control-schema'
 import { ApiError } from '@/lib/api'
 import { formatDate, todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
 import type { Consultation, ConsultationClinicalInput } from '@/types/clinical'
+import type { Pregnancy, PrenatalControlInput } from '@/types/pregnancy'
 import { ClinicalContextPanel } from './ClinicalContextPanel'
 
 /** Mismo patrón que el backend (se envía en mayúsculas). */
@@ -30,12 +41,20 @@ const schema = z.object({
   examen_fisico: texto(5000),
   tratamiento: texto(5000),
   indicaciones: texto(5000),
+  registrar_control: z.boolean(),
+  // Se valida aparte con `controlSchema`, solo si se registra el control.
+  control_prenatal: z.custom<ControlValues>(),
 })
 
 type FormValues = z.infer<typeof schema>
 
+/** Semanas cumplidas a la fecha de la consulta (vista previa; el servidor guarda las oficiales). */
+const semanasEn = (fum: string, fecha: string) =>
+  fecha ? Math.max(0, Math.floor(differenceInCalendarDays(parseISO(fecha), parseISO(fum)) / 7)) : '—'
+
 export interface ConsultationFormSubmit extends ConsultationClinicalInput {
   fecha: string
+  control_prenatal?: PrenatalControlInput
 }
 
 interface ConsultationFormProps {
@@ -47,6 +66,8 @@ interface ConsultationFormProps {
   /** Al crear: fecha fija si viene de una cita. */
   fixedDate?: string
   defaultMotivo?: string
+  /** Al crear: embarazo en curso de la paciente; muestra la sección «Control prenatal». */
+  pregnancy?: Pregnancy | null
   /** Texto bajo el título de la tarjeta (p. ej. "Cita del 05/11/2026 a las 09:30"). */
   context?: ReactNode
   onSubmit: (input: ConsultationFormSubmit) => Promise<unknown>
@@ -61,6 +82,7 @@ export function ConsultationForm({
   consulta,
   fixedDate,
   defaultMotivo,
+  pregnancy,
   context,
   onSubmit,
   onCancel,
@@ -75,20 +97,42 @@ export function ConsultationForm({
       examen_fisico: consulta?.examen_fisico ?? '',
       tratamiento: consulta?.tratamiento ?? '',
       indicaciones: consulta?.indicaciones ?? '',
+      registrar_control: true,
+      control_prenatal: emptyControlValues,
     },
   })
   const { errors } = form.formState
   const [pending, setPending] = useState<ConsultationFormSubmit | null>(null)
   const [saving, setSaving] = useState(false)
   const dateEditable = mode === 'create' && !fixedDate
+  const withControl = mode === 'create' && !!pregnancy
+  const registrarControl = useWatch({ control: form.control, name: 'registrar_control' })
+  const fecha = useWatch({ control: form.control, name: 'fecha' })
 
   const submit = form.handleSubmit((v) => {
     if (dateEditable && (!v.fecha || v.fecha > todayApi())) {
       form.setError('fecha', { message: v.fecha ? 'La fecha no puede ser futura.' : 'Ingrese la fecha.' })
       return
     }
+    let control: PrenatalControlInput | undefined
+    if (withControl && v.registrar_control) {
+      const parsed = controlSchema.safeParse(v.control_prenatal)
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          form.setError(`control_prenatal.${String(issue.path[0])}` as Path<FormValues>, { message: issue.message })
+        }
+        form.setFocus(`control_prenatal.${String(parsed.error.issues[0].path[0])}` as Path<FormValues>)
+        return
+      }
+      if (!hasControlData(parsed.data)) {
+        form.setError('control_prenatal', { message: 'Ingrese al menos un dato del control o desactive «Registrar control prenatal».' })
+        return
+      }
+      control = toControlInput(parsed.data)
+    }
     const orNull = (s: string) => s.trim() || null
     setPending({
+      ...(control && { control_prenatal: control }),
       fecha: v.fecha,
       motivo: v.motivo.trim(),
       diagnostico: v.diagnostico.trim(),
@@ -110,7 +154,7 @@ export function ConsultationForm({
         const general = error instanceof ApiError && (error.fieldError('appointment_id') ?? error.fieldError('patient_id'))
         if (general) form.setError('root', { message: general })
         const first = Object.keys(form.formState.errors)[0] as keyof FormValues | undefined
-        if (first) form.setFocus(first)
+        if (first && first !== 'control_prenatal') form.setFocus(first)
       }
     }
     setSaving(false)
@@ -179,6 +223,48 @@ export function ConsultationForm({
           </CardContent>
         </Card>
 
+        {withControl && pregnancy && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Control prenatal</CardTitle>
+              <CardDescription className="tabular-nums">
+                Semana {semanasEn(pregnancy.fum, fecha)} el {formatDate(fecha)} (estimada) · FPP {formatDate(pregnancy.fpp)}
+                {pregnancy.riesgo === 'alto' && ' · riesgo alto'}
+              </CardDescription>
+              <CardAction>
+                <Controller
+                  control={form.control}
+                  name="registrar_control"
+                  render={({ field }) => (
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={saving}
+                      aria-label="Registrar control prenatal"
+                    />
+                  )}
+                />
+              </CardAction>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {registrarControl ? (
+                <>
+                  {errors.control_prenatal?.message && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {errors.control_prenatal.message}
+                    </p>
+                  )}
+                  <ControlFields form={form} prefix="control_prenatal." disabled={saving} />
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No se registrará el control. Puede registrarlo después desde el detalle de la consulta.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {errors.root?.message && (
           <p role="alert" className="text-sm text-destructive">
             {errors.root.message}
@@ -207,7 +293,8 @@ export function ConsultationForm({
           <>
             <p>
               Consulta de <strong className="text-foreground">{patientLabel}</strong> del{' '}
-              {pending ? formatDate(pending.fecha) : ''}.
+              {pending ? formatDate(pending.fecha) : ''}
+              {pending?.control_prenatal ? ', con su control prenatal' : ''}.
             </p>
             <p>
               {mode === 'create'

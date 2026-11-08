@@ -141,6 +141,14 @@ export function useSaveScheduleBlock() {
   })
 }
 
+/** `GET /schedule/blocks/preview`: cuántas citas pendientes quedarían dentro del bloqueo, antes de guardarlo. */
+export function previewBlockAppointments(input: ScheduleBlockInput) {
+  const { fecha_inicio, fecha_fin, hora_inicio, hora_fin } = input
+  return api
+    .get<{ citas_afectadas: number }>('/schedule/blocks/preview', { query: { fecha_inicio, fecha_fin, hora_inicio, hora_fin } })
+    .then((r) => r.citas_afectadas)
+}
+
 /** `POST /schedule/blocks/{id}/end-now` («Terminar ahora»): acorta un bloqueo en curso hasta este momento. */
 export function useEndBlockNow() {
   const afterChange = useAfterScheduleChange()

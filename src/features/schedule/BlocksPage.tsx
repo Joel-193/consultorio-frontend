@@ -206,15 +206,16 @@ function AdminAbsencesSection() {
       description="Solo lectura. Sin filtros se muestran las actuales y próximas; use «Pasadas» o «Desde» para el historial."
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <DebouncedInput
-          type="search"
-          icon={<SearchIcon />}
-          value={search}
-          onChange={setSearch}
-          placeholder="Buscar por motivo"
-          aria-label="Buscar por motivo"
-          className="sm:col-span-2"
-        />
+        <div className="sm:col-span-2">
+          <DebouncedInput
+            type="search"
+            icon={<SearchIcon />}
+            value={search}
+            onChange={setSearch}
+            placeholder="Buscar por motivo"
+            aria-label="Buscar por motivo"
+          />
+        </div>
         <Field>
           <FieldLabel htmlFor="aus-desde">Desde</FieldLabel>
           <Input id="aus-desde" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

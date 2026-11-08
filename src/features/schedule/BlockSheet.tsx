@@ -13,7 +13,7 @@ import { todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
 import { isNotFound } from '@/lib/not-found'
 import type { ScheduleBlock, ScheduleBlockInput, TipoBloqueo } from '@/types/appointment'
-import { useSaveScheduleBlock } from './api'
+import { previewBlockAppointments, useSaveScheduleBlock } from './api'
 import { type AffectedCita, normalizeTime, validateHours } from './schedule-utils'
 import { ScheduleSheet } from './ScheduleSheet'
 import { TimeField } from './TimeField'
@@ -105,7 +105,9 @@ function BlockForm({
       motivo: block?.motivo ?? '',
     },
   })
-  const [pending, setPending] = useState<ScheduleBlockInput | null>(null)
+  /** Confirmación antes de guardar: al editar siempre; al crear, solo si hay citas dentro. */
+  const [pending, setPending] = useState<{ input: ScheduleBlockInput; citas: number } | null>(null)
+  const [revisando, setRevisando] = useState(false)
   const errors = form.formState.errors
   const porHoras = useWatch({ control: form.control, name: 'duracion' }) === 'horas'
 
@@ -135,7 +137,12 @@ function BlockForm({
         hora_fin: normalizeTime(values.hora_fin),
       }),
     }
-    if (block) setPending(input)
+    // Se avisa cuántas citas quedarían dentro antes de guardar; no se cancelan. Si no se pudo revisar, el
+    // aviso de después de guardar (citas_afectadas) igual las muestra.
+    setRevisando(true)
+    const citas = await previewBlockAppointments(input).catch(() => 0)
+    setRevisando(false)
+    if (block || citas > 0) setPending({ input, citas })
     else await send(input)
   })
 
@@ -205,8 +212,8 @@ function BlockForm({
         </Field>
       </FieldGroup>
       <SheetFooter>
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
+        <Button type="submit" disabled={save.isPending || revisando}>
+          {save.isPending || revisando ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           Guardar
         </Button>
         <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
@@ -217,11 +224,23 @@ function BlockForm({
         open={pending !== null}
         onOpenChange={(next) => !next && setPending(null)}
         pending={save.isPending}
-        title={esCierre ? '¿Guardar los cambios del cierre?' : '¿Guardar los cambios del bloqueo?'}
-        description={<span className="block">Las citas ya agendadas dentro del bloqueo no se cancelan.</span>}
-        confirmLabel="Guardar cambios"
+        title={
+          pending?.citas
+            ? `Hay ${pending.citas === 1 ? '1 cita agendada' : `${pending.citas} citas agendadas`} en ese rango`
+            : esCierre
+              ? '¿Guardar los cambios del cierre?'
+              : '¿Guardar los cambios del bloqueo?'
+        }
+        description={
+          <span className="block">
+            {pending?.citas
+              ? 'No se cancelan: quedarán por reprogramar y verá cuáles son al guardar. ¿Desea continuar?'
+              : 'Las citas ya agendadas dentro del bloqueo no se cancelan.'}
+          </span>
+        }
+        confirmLabel={block ? 'Guardar cambios' : 'Continuar y guardar'}
         onConfirm={() => {
-          if (pending) void send(pending).finally(() => setPending(null))
+          if (pending) void send(pending.input).finally(() => setPending(null))
         }}
       />
     </form>

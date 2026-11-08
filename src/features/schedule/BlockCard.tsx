@@ -1,5 +1,5 @@
 import { PencilIcon, TimerOffIcon, Trash2Icon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TableActionButton } from '@/components/data-table/TableActionButton'
@@ -21,17 +21,20 @@ interface BlockCardProps {
   /** Muestra quién lo registró (supervisión del admin). */
   showAuthor?: boolean
   onEdit?: (block: ScheduleBlock) => void
+  /** Alto mínimo (para que el panel muestre un número fijo de tarjetas). */
+  style?: CSSProperties
 }
 
 /**
  * Tarjeta de un bloqueo. Reglas de tiempo (también en la API): próximo → editar y eliminar; en curso → editar el fin
  * y «Terminar ahora»; terminado → solo lectura, como historial.
  */
-export function BlockCard({ block, canManage, showPending, title, showAuthor, onEdit }: BlockCardProps) {
+export function BlockCard({ block, canManage, showPending, title, showAuthor, onEdit, style }: BlockCardProps) {
   const esAusencia = block.tipo === 'ausencia_medico'
   const gestiona = canManage && block.estado !== 'pasado'
   return (
     <li
+      style={style}
       className={cn(
         'space-y-2 rounded-lg border border-border border-l-4 bg-card p-3',
         esAusencia ? 'border-l-ausencia' : 'border-l-bloqueo',

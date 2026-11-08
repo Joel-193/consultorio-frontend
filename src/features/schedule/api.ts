@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/useAuth'
 import { appointmentKeys } from '@/features/appointments/api'
 import { api } from '@/lib/api'
 import { avisarNoExiste, isNotFound } from '@/lib/not-found'
-import type { Resource } from '@/types/api'
+import type { Paginated, Resource } from '@/types/api'
 import type {
   Appointment,
   BusinessHour,
@@ -23,15 +23,68 @@ export const scheduleKeys = {
   hours: ['schedule', 'hours'] as const,
   blocks: ['schedule', 'blocks'] as const,
   blockList: (filtros: BlockFilters) => ['schedule', 'blocks', filtros] as const,
+  settings: ['schedule', 'settings'] as const,
 }
 
-/** Filtros de `GET /schedule/blocks`. Sin filtros: los que terminan hoy o después. */
+/** Período calculado por la API: hoy, hoy + 6 días, mes actual, o N meses desde hoy (`hacia`). */
+export type PeriodoBloqueo = 'hoy' | 'semana' | 'mes' | '1m' | '3m' | '6m' | '1a'
+
+/**
+ * Filtros de `GET /schedule/blocks` (paginado). Sin fechas: cierres del mes actual; lo demás, de hoy en adelante;
+ * con `search` o `estado` y sin fechas, sin límite.
+ */
 export interface BlockFilters {
   tipo?: TipoBloqueo
-  estado?: EstadoBloqueo
+  /** `vigente`: próximos y en curso. */
+  estado?: EstadoBloqueo | 'vigente'
   from?: string
   to?: string
+  periodo?: PeriodoBloqueo
+  hacia?: 'adelante' | 'atras'
   search?: string
+  /** Solo los registrados por el usuario. */
+  mias?: 1
+}
+
+/** `GET /schedule/settings`: límites definidos una sola vez en el backend. */
+export interface ScheduleSettings {
+  max_turnos_por_dia: number
+  max_duracion_bloqueo_medico_meses: number
+  paso_minutos: number
+  duracion_minima: number
+  duracion_cita: number
+}
+
+export function useScheduleSettings() {
+  return useQuery<ScheduleSettings>({
+    queryKey: scheduleKeys.settings,
+    queryFn: ({ signal }) => api.get<Resource<ScheduleSettings>>('/schedule/settings', { signal }).then((r) => r.data),
+    staleTime: Infinity,
+  })
+}
+
+/** Tarjetas por página: el panel pide más al llegar al final de la lista. */
+const POR_PAGINA = 10
+
+/**
+ * `GET /schedule/blocks` página a página, solo con lo que el panel muestra. `enabled: false` no consulta nada
+ * (panel de ausencias del admin hasta pulsar «Buscar»).
+ */
+export function useBlockPages(filtros: BlockFilters, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...scheduleKeys.blockList(filtros), 'pages'],
+    queryFn: ({ pageParam, signal }) =>
+      api.get<Paginated<ScheduleBlock>>('/schedule/blocks', {
+        query: { ...filtros, page: pageParam, per_page: POR_PAGINA },
+        signal,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined),
+    placeholderData: keepPreviousData,
+    enabled,
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+  })
 }
 
 /** `GET /schedule/hours`. `networkMode: 'always'`: sin red debe fallar y avisarse, no pausarse en silencio. */
@@ -109,7 +162,9 @@ export function useScheduleBlocks(filtros: BlockFilters = {}) {
   return useQuery<ScheduleBlock[]>({
     queryKey: scheduleKeys.blockList(filtros),
     queryFn: ({ signal }) =>
-      api.get<Resource<ScheduleBlock[]>>('/schedule/blocks', { query: { ...filtros }, signal }).then((r) => r.data),
+      api
+        .get<Paginated<ScheduleBlock>>('/schedule/blocks', { query: { ...filtros, per_page: 100 }, signal })
+        .then((r) => r.data),
     placeholderData: (previous) => previous,
     networkMode: 'always',
     refetchOnWindowFocus: true,

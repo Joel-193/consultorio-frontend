@@ -9,17 +9,28 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SheetFooter } from '@/components/ui/sheet'
-import { todayApi } from '@/lib/dates'
+import { addMonths, parseISO } from 'date-fns'
+import { toApiDate, todayApi } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
 import { isNotFound } from '@/lib/not-found'
 import type { ScheduleBlock, ScheduleBlockInput, TipoBloqueo } from '@/types/appointment'
-import { previewBlockAppointments, useSaveScheduleBlock } from './api'
+import { previewBlockAppointments, useSaveScheduleBlock, useScheduleSettings } from './api'
 import { type AffectedCita, normalizeTime, validateHours } from './schedule-utils'
 import { ScheduleSheet } from './ScheduleSheet'
 import { TimeField } from './TimeField'
 
-/** El mínimo de hoy solo aplica al crear, igual que en la API. */
-function blockSchema(mode: 'create' | 'edit') {
+/** Última fecha de fin de una ausencia que empieza en `inicio` (`yyyy-MM-dd`), igual que en la API. */
+function maxAbsenceEnd(inicio: string, meses: number) {
+  return toApiDate(addMonths(parseISO(inicio), meses))
+}
+
+const textoMeses = (meses: number) => (meses === 1 ? '1 mes' : `${meses} meses`)
+
+/**
+ * El mínimo de hoy solo aplica al crear, igual que en la API. `maxMeses`: tope de duración de las ausencias del
+ * doctor (de `/schedule/settings`); `null` en los cierres.
+ */
+function blockSchema(mode: 'create' | 'edit', maxMeses: number | null) {
   return z
     .object({
       fecha_inicio: z.string(),
@@ -38,6 +49,8 @@ function blockSchema(mode: 'create' | 'edit') {
       if (!values.fecha_fin) issue('fecha_fin', 'Ingrese la fecha de fin.')
       else if (values.fecha_inicio && values.fecha_fin < values.fecha_inicio) {
         issue('fecha_fin', 'La fecha de fin debe ser igual o posterior a la fecha de inicio.')
+      } else if (maxMeses && values.fecha_inicio && values.fecha_fin > maxAbsenceEnd(values.fecha_inicio, maxMeses)) {
+        issue('fecha_fin', `Un bloqueo no puede durar más de ${textoMeses(maxMeses)}.`)
       }
       const motivo = values.motivo.trim()
       if (!motivo) issue('motivo', 'Ingrese el motivo.')
@@ -94,8 +107,10 @@ function BlockForm({
   const esCierre = tipo === 'cierre_consultorio'
   // En curso: el inicio (fecha, hora y tipo de duración) queda fijo; la API también lo rechaza.
   const enCurso = block?.estado === 'en_curso'
+  const maxMeses = useScheduleSettings().data?.max_duracion_bloqueo_medico_meses ?? null
+  const topeMeses = esCierre ? null : maxMeses
   const form = useForm<FormValues>({
-    resolver: zodResolver(blockSchema(block ? 'edit' : 'create')),
+    resolver: zodResolver(blockSchema(block ? 'edit' : 'create', topeMeses)),
     defaultValues: {
       fecha_inicio: block?.fecha_inicio ?? '',
       fecha_fin: block?.fecha_fin ?? '',
@@ -110,6 +125,8 @@ function BlockForm({
   const [revisando, setRevisando] = useState(false)
   const errors = form.formState.errors
   const porHoras = useWatch({ control: form.control, name: 'duracion' }) === 'horas'
+  const fechaInicio = useWatch({ control: form.control, name: 'fecha_inicio' })
+  const maxFin = topeMeses && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicio) ? maxAbsenceEnd(fechaInicio, topeMeses) : undefined
 
   const send = async (input: ScheduleBlockInput) => {
     try {
@@ -170,7 +187,15 @@ function BlockForm({
         </Field>
         <Field data-invalid={!!errors.fecha_fin}>
           <FieldLabel htmlFor="fecha_fin">Fecha de fin *</FieldLabel>
-          <Input id="fecha_fin" type="date" aria-invalid={!!errors.fecha_fin} {...form.register('fecha_fin')} />
+          <Input
+            id="fecha_fin"
+            type="date"
+            min={fechaInicio || undefined}
+            max={maxFin}
+            aria-invalid={!!errors.fecha_fin}
+            {...form.register('fecha_fin')}
+          />
+          {topeMeses && <FieldDescription>Un bloqueo puede durar como máximo {textoMeses(topeMeses)}.</FieldDescription>}
           <FieldError errors={[errors.fecha_fin]} />
         </Field>
         {esCierre ? (

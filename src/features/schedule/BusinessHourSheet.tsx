@@ -12,7 +12,7 @@ import { SheetFooter } from '@/components/ui/sheet'
 import { applyApiErrors } from '@/lib/form-errors'
 import { isNotFound } from '@/lib/not-found'
 import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
-import { useBusinessHours, useSaveBusinessHour } from './api'
+import { useBusinessHours, useSaveBusinessHour, useScheduleSettings } from './api'
 import {
   type AffectedCita,
   AVISO_TURNO,
@@ -29,7 +29,7 @@ import { TimeField } from './TimeField'
 const DIA_NOMBRE = Object.fromEntries(DIAS_SEMANA.map(({ value, label }) => [value, label.toLowerCase()]))
 
 /** Además del formato y del orden, revisa los cruces con los turnos ya cargados (el backend vuelve a validarlo). */
-function buildSchema(hours: BusinessHour[], editingId?: number) {
+function buildSchema(hours: BusinessHour[], maxTurnos: number, editingId?: number) {
   return z
     .object({ dia_semana: z.number(), hora_inicio: z.string(), hora_fin: z.string() })
     .superRefine((values, ctx) => {
@@ -38,11 +38,11 @@ function buildSchema(hours: BusinessHour[], editingId?: number) {
       const fin = normalizeTime(values.hora_fin)
       if (!TIME_24H.test(inicio) || !TIME_24H.test(fin) || inicio >= fin) return
       const otros = hours.filter((h) => h.dia_semana === values.dia_semana && h.id !== editingId)
-      if (otros.length >= MAX_TURNOS_POR_DIA) {
+      if (otros.length >= maxTurnos) {
         ctx.addIssue({
           code: 'custom',
           path: ['dia_semana'],
-          message: `El ${DIA_NOMBRE[values.dia_semana]} ya tiene ${MAX_TURNOS_POR_DIA} turnos de atención.`,
+          message: `El ${DIA_NOMBRE[values.dia_semana]} ya tiene ${maxTurnos} turnos de atención.`,
         })
         return
       }
@@ -72,11 +72,12 @@ interface BusinessHourSheetProps {
 /** Crear o editar un turno de atención. */
 export function BusinessHourSheet({ open, hour, defaultDay, onClose, onSaved }: BusinessHourSheetProps) {
   const save = useSaveBusinessHour()
+  const maxTurnos = useScheduleSettings().data?.max_turnos_por_dia ?? MAX_TURNOS_POR_DIA
   return (
     <ScheduleSheet
       open={open}
       title={hour ? 'Editar turno' : 'Agregar turno'}
-      description={`Cada día admite hasta ${MAX_TURNOS_POR_DIA} turnos, sin cruces. Horas en formato de 24 h.`}
+      description={`Cada día admite hasta ${maxTurnos} turnos, sin cruces. Horas en formato de 24 h.`}
       busy={save.isPending}
       onClose={onClose}
     >
@@ -93,8 +94,9 @@ function HourForm({
   onSaved,
 }: Pick<BusinessHourSheetProps, 'hour' | 'defaultDay' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveBusinessHour> }) {
   const { data: hours = [] } = useBusinessHours()
+  const maxTurnos = useScheduleSettings().data?.max_turnos_por_dia ?? MAX_TURNOS_POR_DIA
   const form = useForm<FormValues>({
-    resolver: zodResolver(buildSchema(hours, hour?.id)),
+    resolver: zodResolver(buildSchema(hours, maxTurnos, hour?.id)),
     defaultValues: {
       dia_semana: hour?.dia_semana ?? defaultDay ?? 1,
       hora_inicio: hour?.hora_inicio ?? '',

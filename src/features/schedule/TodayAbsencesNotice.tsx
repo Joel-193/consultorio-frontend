@@ -8,7 +8,7 @@ import { absenceSummary } from './schedule-utils'
 /** Aviso de las ausencias del doctor de hoy (p. ej. «Doctor ausente hoy 10:00–11:00 · Compras»). Sin ausencias, nada. */
 export function TodayAbsencesNotice({ className }: { className?: string }) {
   const hoy = todayApi()
-  const { data } = useScheduleBlocks({ tipo: 'ausencia_medico', from: hoy, to: hoy })
+  const { data } = useScheduleBlocks({ tipo: 'ausencia_medico', periodo: 'hoy' })
   const ausencias = (data ?? []).filter((b) => b.estado !== 'pasado')
   if (ausencias.length === 0) return null
 

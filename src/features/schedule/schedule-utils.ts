@@ -15,7 +15,7 @@ export const DIAS_SEMANA = [
   { value: 7, label: 'Domingo' },
 ]
 
-/** Igual que `BusinessHour::MAX_TURNOS_POR_DIA` del backend. */
+/** Respaldo mientras carga `/schedule/settings` (`max_turnos_por_dia` = `BusinessHour::MAX_TURNOS_POR_DIA`). */
 export const MAX_TURNOS_POR_DIA = 8
 
 export const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/

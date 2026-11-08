@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '@/lib/api'
 import { formatDate, todayApi } from '@/lib/dates'
 import { RIESGO_LABELS, type Pregnancy, type PrenatalControl } from '@/types/pregnancy'
 import { usePatientPregnancies, usePregnancyControls, useUpdatePregnancy } from './api'
@@ -170,6 +171,11 @@ function OngoingSummary({
     try {
       await update.mutateAsync({ estado: 'finalizado' })
       toast.success('Embarazo finalizado.')
+    } catch (error) {
+      // Los 422 no pasan por el toast global; sin conexión, 403 y 5xx ya se avisan allí.
+      if (error instanceof ApiError && error.isValidation) {
+        toast.error(error.fieldError('estado') ?? error.fieldError('fum') ?? error.message)
+      }
     } finally {
       setConfirming(false)
     }

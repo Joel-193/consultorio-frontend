@@ -57,7 +57,12 @@ export function useUpdatePregnancy(id: number) {
   return useMutation({
     mutationFn: (input: Partial<PregnancyInput>) =>
       api.put<Resource<Pregnancy>>(`/pregnancies/${id}`, input).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: pregnancyKeys.all }),
+    // Cambiar la FUM recalcula las semanas de los controles que muestran las consultas.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: pregnancyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: consultationKeys.all }),
+      ]),
   })
 }
 

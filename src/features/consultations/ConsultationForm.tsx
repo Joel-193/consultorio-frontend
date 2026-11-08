@@ -49,8 +49,18 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 /** Semanas cumplidas a la fecha de la consulta (vista previa; el servidor guarda las oficiales). */
-const semanasEn = (fum: string, fecha: string) =>
-  fecha ? Math.max(0, Math.floor(differenceInCalendarDays(parseISO(fecha), parseISO(fum)) / 7)) : '—'
+const semanasEn = (fum: string, fecha: string) => Math.floor(differenceInCalendarDays(parseISO(fecha), parseISO(fum)) / 7)
+
+/** Mismo tope que el backend (`Pregnancy::MAX_SEMANAS_GESTACION`). */
+const MAX_SEMANAS = 45
+
+/** Por qué no se puede registrar el control en esa fecha (`null` si se puede). */
+function fueraDelEmbarazo(p: Pregnancy, fecha: string) {
+  if (!fecha) return null
+  if (fecha < p.fum) return `La fecha de la consulta es anterior a la FUM (${formatDate(p.fum)}): no se registrará el control.`
+  if (semanasEn(p.fum, fecha) > MAX_SEMANAS) return `En esa fecha el embarazo tendría más de ${MAX_SEMANAS} semanas: no se registrará el control.`
+  return null
+}
 
 export interface ConsultationFormSubmit extends ConsultationClinicalInput {
   fecha: string
@@ -108,6 +118,7 @@ export function ConsultationForm({
   const withControl = mode === 'create' && !!pregnancy
   const registrarControl = useWatch({ control: form.control, name: 'registrar_control' })
   const fecha = useWatch({ control: form.control, name: 'fecha' })
+  const fuera = pregnancy ? fueraDelEmbarazo(pregnancy, fecha) : null
 
   const submit = form.handleSubmit((v) => {
     if (dateEditable && (!v.fecha || v.fecha > todayApi())) {
@@ -115,7 +126,7 @@ export function ConsultationForm({
       return
     }
     let control: PrenatalControlInput | undefined
-    if (withControl && v.registrar_control) {
+    if (withControl && v.registrar_control && !fueraDelEmbarazo(pregnancy, v.fecha)) {
       const parsed = controlSchema.safeParse(v.control_prenatal)
       if (!parsed.success) {
         for (const issue of parsed.error.issues) {
@@ -155,6 +166,12 @@ export function ConsultationForm({
         if (general) form.setError('root', { message: general })
         const first = Object.keys(form.formState.errors)[0] as keyof FormValues | undefined
         if (first && first !== 'control_prenatal') form.setFocus(first)
+        else if (first === 'control_prenatal') {
+          // Errores del control: enfocar su primer campo con error (está al final de un formulario largo).
+          const campo = Object.keys(form.formState.errors.control_prenatal ?? {}).find((k) => k !== 'message' && k !== 'type' && k !== 'ref')
+          if (campo) form.setFocus(`control_prenatal.${campo}` as Path<FormValues>)
+          else document.getElementById('seccion-control')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
       }
     }
     setSaving(false)
@@ -224,30 +241,35 @@ export function ConsultationForm({
         </Card>
 
         {withControl && pregnancy && (
-          <Card>
+          <Card id="seccion-control">
             <CardHeader>
               <CardTitle>Control prenatal</CardTitle>
               <CardDescription className="tabular-nums">
-                Semana {semanasEn(pregnancy.fum, fecha)} el {formatDate(fecha)} (estimada) · FPP {formatDate(pregnancy.fpp)}
+                {fecha && !fuera ? `Semana ${semanasEn(pregnancy.fum, fecha)} el ${formatDate(fecha)} (estimada) · ` : ''}
+                FPP {formatDate(pregnancy.fpp)}
                 {pregnancy.riesgo === 'alto' && ' · riesgo alto'}
               </CardDescription>
-              <CardAction>
-                <Controller
-                  control={form.control}
-                  name="registrar_control"
-                  render={({ field }) => (
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={saving}
-                      aria-label="Registrar control prenatal"
-                    />
-                  )}
-                />
-              </CardAction>
+              {!fuera && (
+                <CardAction>
+                  <Controller
+                    control={form.control}
+                    name="registrar_control"
+                    render={({ field }) => (
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={saving}
+                        aria-label="Registrar control prenatal"
+                      />
+                    )}
+                  />
+                </CardAction>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {registrarControl ? (
+              {fuera ? (
+                <p className="text-sm text-muted-foreground">{fuera}</p>
+              ) : registrarControl ? (
                 <>
                   {errors.control_prenatal?.message && (
                     <p role="alert" className="text-sm text-destructive">

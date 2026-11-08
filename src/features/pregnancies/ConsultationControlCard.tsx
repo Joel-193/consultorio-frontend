@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { BabyIcon, PlusIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -63,7 +64,9 @@ export function ConsultationControlCard({ consulta: c, canEdit, list }: Consulta
   }
 
   const p = ongoing.data
-  if (!canEdit || !p || c.fecha < p.fum) return null
+  // Fuera del embarazo (antes de la FUM o pasada la semana 45) el backend rechazaría el control.
+  const semanas = p ? Math.floor(differenceInCalendarDays(parseISO(c.fecha), parseISO(p.fum)) / 7) : 0
+  if (!canEdit || !p || c.fecha < p.fum || semanas > 45) return null
 
   return (
     <Card className="mt-4">

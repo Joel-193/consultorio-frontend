@@ -1,7 +1,7 @@
 import type { BusinessHoursInput, EventInput } from '@fullcalendar/react'
 import { addDaysApi, minutesToTime, timeToMinutes } from '@/lib/dates'
 import type { Agenda, Appointment, ScheduleBlock } from '@/types/appointment'
-import { ESTADO_CITA_VAR } from './status-colors'
+import { ESTADO_CITA_VAR, POR_REPROGRAMAR_VAR } from './status-colors'
 
 /** `09:30` + 30 → `10:00`. */
 export const addMinutesToTime = (time: string, minutes: number) => minutesToTime(timeToMinutes(time) + minutes)
@@ -91,15 +91,25 @@ export interface CitaEventProps {
   cita: Appointment
 }
 
-/** Citas → eventos. Solo se pueden arrastrar si `canDrag`, están programadas y aún no empiezan. */
-function citaEvents(agenda: Agenda, canDrag: boolean, now: { date: string; time: string }): EventInput[] {
+/**
+ * Citas → eventos. Solo se pueden arrastrar si `canDrag`, están programadas y aún no empiezan.
+ * Las de `porReprogramar` van con el color de advertencia y el texto «Por reprogramar» en el título.
+ */
+function citaEvents(
+  agenda: Agenda,
+  canDrag: boolean,
+  now: { date: string; time: string },
+  porReprogramar: ReadonlySet<number>,
+): EventInput[] {
   const nowKey = `${now.date}T${now.time}`
   return agenda.citas.map((cita) => {
-    const { color, contrast } = ESTADO_CITA_VAR[cita.estado]
+    const pendiente = cita.estado === 'programada' && porReprogramar.has(cita.id)
+    const { color, contrast } = pendiente ? POR_REPROGRAMAR_VAR : ESTADO_CITA_VAR[cita.estado]
     const draggable = canDrag && cita.estado === 'programada' && `${cita.fecha}T${cita.hora}` > nowKey
+    const nombre = cita.patient.deleted_at ? `${cita.patient.nombre_completo} (eliminado)` : cita.patient.nombre_completo
     return {
       id: String(cita.id),
-      title: cita.patient.deleted_at ? `${cita.patient.nombre_completo} (eliminado)` : cita.patient.nombre_completo,
+      title: pendiente ? `${nombre} · Por reprogramar` : nombre,
       start: `${cita.fecha}T${cita.hora}:00`,
       end: `${cita.fecha}T${addMinutesToTime(cita.hora, agenda.duracion_cita)}:00`,
       color,
@@ -120,10 +130,11 @@ export function buildEvents(
   viewType: string,
   canDrag: boolean,
   now: { date: string; time: string },
+  porReprogramar: ReadonlySet<number> = new Set(),
 ): EventInput[] {
   if (!agenda) return []
   const timeGrid = viewType.startsWith('timeGrid')
-  return [...citaEvents(agenda, canDrag && timeGrid, now), ...blockEvents(agenda, viewType.startsWith('dayGrid'))]
+  return [...citaEvents(agenda, canDrag && timeGrid, now, porReprogramar), ...blockEvents(agenda, viewType.startsWith('dayGrid'))]
 }
 
 /** Bloqueos que tocan el rango [from, to] (para el aviso de la vista de lista). */

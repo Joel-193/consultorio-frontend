@@ -8,6 +8,7 @@ import type {
   Appointment,
   AppointmentInput,
   AvailableSlots,
+  CitaPorReprogramar,
   RescheduleInput,
   StatusInput,
 } from '@/types/appointment'
@@ -32,6 +33,8 @@ export const appointmentKeys = {
   slots: (date: string) => ['appointments', 'slots', date] as const,
   /** Citas pendientes dentro de un bloqueo: bajo `all`, para refrescarse al cambiar o reprogramar una cita. */
   blockAffected: (blockId: number) => ['appointments', 'block-affected', blockId] as const,
+  /** Citas por reprogramar: bajo `all`, para salir de la lista al reprogramar o cancelar. */
+  toReschedule: ['appointments', 'to-reschedule'] as const,
 }
 
 /** `GET /appointments/agenda` del rango visible del calendario (máx. 62 días). */
@@ -68,6 +71,22 @@ export function useTodayAgenda() {
   void query.dataUpdatedAt
   void query.errorUpdatedAt
   return query
+}
+
+/**
+ * `GET /appointments/to-reschedule` (médico y secretaria): citas programadas que caen en un bloqueo o fuera de turno.
+ * Las comparten la campana, la agenda y el panel de la cita. `meta.silent`: el error se muestra en la pestaña.
+ */
+export function useToReschedule(enabled = true) {
+  return useQuery<CitaPorReprogramar[]>({
+    queryKey: appointmentKeys.toReschedule,
+    queryFn: ({ signal }) =>
+      api.get<Resource<CitaPorReprogramar[]>>('/appointments/to-reschedule', { signal }).then((r) => r.data),
+    enabled,
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+    meta: { silent: true },
+  })
 }
 
 /** `GET /appointments` (RF17), filtrado y paginado en el servidor. */

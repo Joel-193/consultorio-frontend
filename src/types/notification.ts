@@ -1,0 +1,28 @@
+import type { Rol } from './user'
+
+export type TipoNotificacion = 'turno_editado' | 'turno_eliminado' | 'bloqueo_creado' | 'bloqueo_editado'
+
+/** Cita afectada, tal como estaba al hacerse el cambio. El admin la recibe sin `paciente`. */
+export interface CitaNotificada {
+  id: number
+  /** `yyyy-MM-dd` */
+  fecha: string
+  /** `HH:mm` */
+  hora: string
+  paciente?: string
+}
+
+/** `GET /notifications`: aviso de un cambio de horario que dejó citas por reprogramar. */
+export interface AppNotification {
+  id: number
+  tipo: TipoNotificacion
+  titulo: string
+  mensaje: string
+  creado_por: { id: number; nombre: string; rol: Rol }
+  /** Primera fecha afectada (`yyyy-MM-dd`), para abrir la agenda. */
+  fecha: string
+  citas: CitaNotificada[]
+  leida: boolean
+  leida_en: string | null
+  created_at: string
+}

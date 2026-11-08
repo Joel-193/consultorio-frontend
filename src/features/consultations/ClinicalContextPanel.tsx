@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMedicalHistory } from '@/features/medical-history/api'
+import { useOngoingPregnancy } from '@/features/pregnancies/api'
 import { formatDate } from '@/lib/dates'
 import { usePatientConsultations } from './api'
 
@@ -22,7 +23,7 @@ interface ClinicalContextPanelProps {
   excludeId?: number
 }
 
-/** Contexto clínico de solo lectura junto al formulario de consulta: alergias, antecedentes y últimas 3 consultas. */
+/** Contexto clínico de solo lectura junto al formulario de consulta: alergias, antecedentes, embarazo en curso y últimas 3 consultas. */
 export function ClinicalContextPanel({ patientId, excludeId }: ClinicalContextPanelProps) {
   const wide = useIsWide()
   const content = <PanelContent patientId={patientId} excludeId={excludeId} />
@@ -51,6 +52,7 @@ export function ClinicalContextPanel({ patientId, excludeId }: ClinicalContextPa
 
 function PanelContent({ patientId, excludeId }: ClinicalContextPanelProps) {
   const history = useMedicalHistory(patientId)
+  const embarazo = useOngoingPregnancy(patientId).data
   // Una de más por si la consulta que se corrige está entre las últimas.
   const consultas = usePatientConsultations(patientId, 1, 4)
   const ultimas = (consultas.data?.data ?? []).filter((c) => c.id !== excludeId).slice(0, 3)
@@ -73,6 +75,14 @@ function PanelContent({ patientId, excludeId }: ClinicalContextPanelProps) {
                 G{h.gestas ?? 0} P{h.partos ?? 0} A{h.abortos ?? 0} C{h.cesareas ?? 0}
                 {h.fum ? ` · ${formatDate(h.fum)}` : ''}
               </span>
+            </Dato>
+          )}
+          {embarazo && (
+            <Dato label="Embarazo en curso">
+              <span className="tabular-nums">
+                Semana {embarazo.semanas_actuales} · FPP {formatDate(embarazo.fpp)}
+              </span>
+              {embarazo.riesgo === 'alto' && <span className="font-medium text-destructive"> · Riesgo alto</span>}
             </Dato>
           )}
         </dl>

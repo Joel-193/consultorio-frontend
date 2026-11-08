@@ -109,7 +109,7 @@ export function useAppointment(id: number | null) {
     queryFn: ({ signal }) =>
       api.get<Resource<Appointment>>(`/appointments/${id}`, { signal }).then((r) => r.data),
     enabled: id !== null && Number.isInteger(id) && id > 0,
-    // Quien la usa muestra su propio mensaje: el 404 de la API viene en inglés.
+    // Quien la usa muestra su propio mensaje, más concreto que el 404 genérico de la API.
     meta: { handledStatuses: [404] },
   })
 }

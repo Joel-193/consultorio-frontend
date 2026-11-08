@@ -430,13 +430,14 @@ interface AdminFilterValues {
 
 const SIN_FILTROS: AdminFilterValues = { search: '', from: '', to: '', estado: 'todos' }
 
+/** Filtros aplicados con «Buscar». «Todos» pide cualquier estado y, sin fechas, sin límite de fechas. */
 function toApiFilters(tipo: TipoBloqueo, f: AdminFilterValues): BlockFilters {
   return {
     tipo,
+    estado: f.estado,
     ...(f.search && { search: f.search }),
     ...(f.from && { from: f.from }),
     ...(f.to && (!f.from || f.to >= f.from) && { to: f.to }),
-    ...(f.estado !== 'todos' && { estado: f.estado }),
   }
 }
 
@@ -516,14 +517,15 @@ function AdminFilters({ idPrefix, values, onChange, onSearch, onClear, query, ca
 /** Admin: cierres con búsqueda y filtros en la API. Sin filtros, los del mes actual. */
 function AdminClosuresPanel({ onNew, onEdit }: { onNew: () => void; onEdit: (block: ScheduleBlock) => void }) {
   const [borrador, setBorrador] = useState(SIN_FILTROS)
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
-  const query = useBlockPages(toApiFilters('cierre_consultorio', filtros))
-  const hayFiltros = filtros !== SIN_FILTROS
+  // null: vista inicial, los cierres del mes actual. Tras «Buscar», los filtros aplicados.
+  const [filtros, setFiltros] = useState<AdminFilterValues | null>(null)
+  const query = useBlockPages(filtros ? toApiFilters('cierre_consultorio', filtros) : { tipo: 'cierre_consultorio' })
+  const hayFiltros = filtros !== null
 
   return (
     <Panel
       title="Cierres del consultorio"
-      description={hayFiltros ? 'Cierres que coinciden con la búsqueda.' : 'Cierres de este mes. Busque o filtre para ver otros.'}
+      description={hayFiltros ? 'Resultado de la búsqueda: primero los actuales y próximos.' : 'Cierres de este mes. Pulse «Buscar» para ver todos o filtrar.'}
       action={
         <Button size="sm" onClick={onNew}>
           <PlusIcon />
@@ -538,7 +540,7 @@ function AdminClosuresPanel({ onNew, onEdit }: { onNew: () => void; onEdit: (blo
           onSearch={() => setFiltros({ ...borrador, search: borrador.search.trim() })}
           onClear={() => {
             setBorrador(SIN_FILTROS)
-            setFiltros(SIN_FILTROS)
+            setFiltros(null)
           }}
           query={query}
           canRefresh
@@ -566,7 +568,7 @@ function AdminAbsencesPanel() {
   return (
     <Panel
       title="Ausencias del doctor"
-      description="Solo lectura. Sin filtros, «Buscar» trae las actuales y próximas."
+      description="Solo lectura. Sin filtros, «Buscar» trae todas: primero las actuales y próximas."
       toolbar={
         <AdminFilters
           idPrefix="ausencias"

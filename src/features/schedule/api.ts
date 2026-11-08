@@ -35,8 +35,8 @@ export type PeriodoBloqueo = 'hoy' | 'semana' | 'mes' | '1m' | '3m' | '6m' | '1a
  */
 export interface BlockFilters {
   tipo?: TipoBloqueo
-  /** `vigente`: próximos y en curso. */
-  estado?: EstadoBloqueo | 'vigente'
+  /** `vigente`: próximos y en curso. `todos`: cualquier estado y, sin fechas, sin límite de fechas. */
+  estado?: EstadoBloqueo | 'vigente' | 'todos'
   from?: string
   to?: string
   /** `auto`: la API usa el primero de `periodos` (separados por coma) que tenga bloqueos, y lo devuelve en `periodo`. */

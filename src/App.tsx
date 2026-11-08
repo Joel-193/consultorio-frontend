@@ -7,6 +7,7 @@ import { NotFoundPage } from '@/components/StatusPages'
 import { AppointmentCreatePage, AppointmentEditPage } from '@/features/appointments/AppointmentFormPages'
 import { AppointmentsListPage } from '@/features/appointments/AppointmentsListPage'
 import { ConsultationDetailPage } from '@/features/consultations/ConsultationDetailPage'
+import { ConsultationTypesPage } from '@/features/consultation-types/ConsultationTypesPage'
 import { ConsultationCreatePage, ConsultationEditPage } from '@/features/consultations/ConsultationFormPages'
 import { HomePage } from '@/features/home/HomePage'
 import { HistoryEditPage } from '@/features/medical-history/HistoryEditPage'
@@ -82,6 +83,11 @@ export function App() {
           <Route element={<RequireAuth roles={navItem('/schedule/hours').roles} />}>
             <Route path="/schedule/hours" element={<HoursPage />} />
             <Route path="/schedule/blocks" element={<BlocksPage />} />
+          </Route>
+
+          {/* Tipos de consulta: solo el admin los gestiona; los demás roles solo los eligen al agendar. */}
+          <Route element={<RequireAuth roles={navItem('/consultation-types').roles} />}>
+            <Route path="/consultation-types" element={<ConsultationTypesPage />} />
           </Route>
 
           {moduleRoute('/users')}

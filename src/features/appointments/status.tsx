@@ -46,7 +46,11 @@ export function AppointmentStatusLegend({ className }: { className?: string }) {
       </li>
       <li className="flex items-center gap-1.5">
         <span className="size-2.5 rounded-full bg-bloqueo/40" />
-        Bloqueo / no laborable
+        Cierre del consultorio
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-ausencia/40" />
+        Ausencia del doctor
       </li>
     </ul>
   )

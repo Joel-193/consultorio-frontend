@@ -76,3 +76,11 @@ export const timeToMinutes = (time: string) => {
 /** Minutos desde las 00:00 → `HH:mm` (admite 24:00). */
 export const minutesToTime = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/** Minutos → `45 min`, `1 h`, `1 h 15 min`. */
+export function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}

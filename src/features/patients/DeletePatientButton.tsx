@@ -30,7 +30,7 @@ interface DeletePatientButtonProps {
 /** 409 de `DELETE /patients/{id}`: el paciente tiene citas programadas pendientes. */
 interface Blocked {
   message: string
-  citas: Pick<Appointment, 'id' | 'fecha' | 'hora'>[]
+  citas: Pick<Appointment, 'id' | 'fecha' | 'hora_inicio' | 'hora_fin'>[]
 }
 
 /** Eliminar paciente con confirmación que indica qué registro se borra. */
@@ -102,7 +102,7 @@ export function DeletePatientButton({ patient, variant = 'icon', onDeleted }: De
                     {blocked.citas.map((cita) => (
                       <li key={cita.id} className="flex items-center justify-between gap-2 px-3 py-2">
                         <span className="tabular-nums">
-                          {formatDate(cita.fecha)} · {cita.hora}
+                          {formatDate(cita.fecha)} · {cita.hora_inicio}–{cita.hora_fin}
                         </span>
                         <Link
                           to={`/appointments?fecha=${cita.fecha}`}

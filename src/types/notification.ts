@@ -1,6 +1,12 @@
 import type { Rol } from './user'
 
-export type TipoNotificacion = 'turno_editado' | 'turno_eliminado' | 'bloqueo_creado' | 'bloqueo_editado'
+export type TipoNotificacion =
+  | 'turno_editado'
+  | 'turno_eliminado'
+  | 'bloqueo_creado'
+  | 'bloqueo_editado'
+  | 'ausencia_creada'
+  | 'ausencia_terminada'
 
 /** Cita afectada, tal como estaba al hacerse el cambio. El admin la recibe sin `paciente`. */
 export interface CitaNotificada {
@@ -9,6 +15,8 @@ export interface CitaNotificada {
   fecha: string
   /** `HH:mm` */
   hora: string
+  /** Desde el 08/11/2026; las notificaciones anteriores no lo traen. */
+  hora_fin?: string | null
   paciente?: string
 }
 

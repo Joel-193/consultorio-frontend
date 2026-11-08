@@ -29,7 +29,7 @@ export function AppointmentCreatePage() {
       <PageHeader
         back={<BackLink to={from} label={backLabel} />}
         title="Nueva cita"
-        description="Elija el paciente, la fecha y uno de los horarios libres."
+        description="Elija el paciente, el tipo de consulta, la fecha y un horario libre."
       />
       <AppointmentForm
         mode="create"
@@ -41,7 +41,7 @@ export function AppointmentCreatePage() {
         onCancel={() => navigate(from)}
         onSubmit={async ({ patient_id, ...rest }) => {
           const cita = await create.mutateAsync({ patient_id, ...rest })
-          toast.success(`Cita agendada para ${cita.patient.nombre_completo} el ${formatDate(cita.fecha)} a las ${cita.hora}.`)
+          toast.success(`Cita agendada para ${cita.patient.nombre_completo} el ${formatDate(cita.fecha)} de ${cita.hora_inicio} a ${cita.hora_fin}.`)
           navigate(from, { replace: true })
         }}
       />
@@ -62,8 +62,8 @@ export function AppointmentEditPage() {
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader
         back={<BackLink to={from} label={backLabel} />}
-        title="Reprogramar cita"
-        description={cita ? `${cita.patient.nombre_completo} · ${formatDate(cita.fecha)} ${cita.hora}` : undefined}
+        title="Editar cita"
+        description={cita ? `${cita.patient.nombre_completo} · ${formatDate(cita.fecha)} ${cita.hora_inicio}–${cita.hora_fin}` : undefined}
       />
       {query.isLoading ? (
         <Skeleton className="h-96 w-full rounded-xl" />
@@ -84,9 +84,10 @@ export function AppointmentEditPage() {
           mode="edit"
           appointment={cita}
           onCancel={() => navigate(from)}
-          onSubmit={async ({ fecha, hora, motivo, observaciones }) => {
-            const updated = await reschedule.mutateAsync({ id: cita.id, input: { fecha, hora, motivo, observaciones } })
-            toast.success(`Cita reprogramada al ${formatDate(updated.fecha)} a las ${updated.hora}.`)
+          onSubmit={async ({ consultation_type_id, fecha, hora_inicio, hora_fin, motivo, observaciones }) => {
+            const input = { consultation_type_id, fecha, hora_inicio, hora_fin, motivo, observaciones }
+            const updated = await reschedule.mutateAsync({ id: cita.id, input })
+            toast.success(`Cita guardada: ${formatDate(updated.fecha)} de ${updated.hora_inicio} a ${updated.hora_fin}.`)
             navigate(from, { replace: true })
           }}
         />

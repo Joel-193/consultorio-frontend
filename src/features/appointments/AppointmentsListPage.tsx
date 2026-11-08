@@ -30,10 +30,20 @@ const columns = col.columns([
     enableHiding: false,
     cell: (info) => <span className="tabular-nums">{formatDate(info.getValue())}</span>,
   }),
-  col.accessor('hora', {
+  col.accessor('hora_inicio', {
     header: 'Hora',
     enableSorting: false,
-    cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+    cell: ({ row }) => (
+      <span className="tabular-nums">
+        {row.original.hora_inicio}–{row.original.hora_fin}
+      </span>
+    ),
+  }),
+  col.accessor((c) => c.consultation_type?.nombre ?? '', {
+    id: 'tipo',
+    header: 'Tipo de consulta',
+    enableSorting: false,
+    cell: (info) => info.getValue() || <span className="text-muted-foreground">—</span>,
   }),
   col.accessor((c) => c.patient.apellidos, {
     id: 'paciente',
@@ -229,7 +239,7 @@ export function AppointmentsListPage() {
               <AppointmentStatusBadge estado={c.estado} className="shrink-0" />
             </div>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {formatDate(c.fecha)} · {c.hora}
+              {formatDate(c.fecha)} · {c.hora_inicio}–{c.hora_fin}
             </p>
             {c.motivo && <p className="truncate text-sm text-muted-foreground">{c.motivo}</p>}
           </>

@@ -244,6 +244,7 @@ function NotificacionItem({ notificacion: n, rol, idsPendientes, onRead, onNavig
                     {cita.paciente && <p className="font-medium break-words text-foreground">{cita.paciente}</p>}
                     <p className="text-muted-foreground tabular-nums">
                       {formatDate(cita.fecha)} · {cita.hora}
+                      {cita.hora_fin ? `–${cita.hora_fin}` : ''}
                     </p>
                   </div>
                   {reprograma && pendiente ? (
@@ -329,7 +330,7 @@ function PorReprogramar({ query, rol, onNavigate }: PorReprogramarProps) {
           <div className="min-w-0 text-sm">
             <p className="font-medium break-words">{cita.patient.nombre_completo}</p>
             <p className="text-muted-foreground tabular-nums">
-              {formatDate(cita.fecha)} · {cita.hora}
+              {formatDate(cita.fecha)} · {cita.hora_inicio}–{cita.hora_fin}
               {reprograma && cita.patient.telefono && ` · ${cita.patient.telefono}`}
             </p>
             <p className="mt-1">

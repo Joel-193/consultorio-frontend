@@ -12,17 +12,16 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BusinessHour } from '@/types/appointment'
 import { AffectedAppointmentsDialog } from './AffectedAppointmentsDialog'
-import { useBusinessHours, useDeleteBusinessHour } from './api'
+import { useBusinessHours, useDeleteBusinessHour, useScheduleSettings } from './api'
 import { BusinessHourSheet } from './BusinessHourSheet'
-import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA } from './schedule-utils'
-
-const MAX_TURNOS_POR_DIA = 2
+import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA, MAX_TURNOS_POR_DIA } from './schedule-utils'
 
 /** `/schedule/hours`: turnos por día. Admin y médico gestionan; la secretaria solo ve. */
 export function HoursPage() {
   const { user } = useAuth()
   const query = useBusinessHours()
   const gestiona = can.manageSchedule(user?.rol)
+  const maxTurnos = useScheduleSettings().data?.max_turnos_por_dia ?? MAX_TURNOS_POR_DIA
   const [sheet, setSheet] = useState<{ hour?: BusinessHour; day?: number } | null>(null)
   const [aviso, setAviso] = useState<{ title: string; citas: AffectedCita[] } | null>(null)
   const avisar = (title: string, citas: AffectedCita[]) => {
@@ -66,7 +65,7 @@ export function HoursPage() {
                         ))
                       )}
                     </div>
-                    {gestiona && turnos.length < MAX_TURNOS_POR_DIA && (
+                    {gestiona && turnos.length < maxTurnos && (
                       <Button
                         variant="outline"
                         size="sm"

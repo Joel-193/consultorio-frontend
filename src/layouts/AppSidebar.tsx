@@ -15,7 +15,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import type { Rol } from '@/types/user'
-import { findNavItem, itemsForRol } from './navigation'
+import { findNavItem, itemsForRol, navLabel } from './navigation'
 
 /**
  * Barra lateral: solo navegación, filtrada por rol. Sin datos de sesión.
@@ -60,12 +60,12 @@ export function AppSidebar({ rol }: { rol: Rol }) {
                   <SidebarMenuButton
                     asChild
                     isActive={active?.to === item.to}
-                    tooltip={item.label}
+                    tooltip={navLabel(item, rol)}
                     className="relative h-10 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity data-active:font-semibold data-active:before:opacity-100 group-data-[collapsible=icon]:before:hidden"
                   >
                     <NavLink to={item.to} end={item.to === '/'} onClick={() => setOpenMobile(false)}>
                       <item.icon />
-                      <span>{item.label}</span>
+                      <span>{navLabel(item, rol)}</span>
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

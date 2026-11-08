@@ -12,16 +12,52 @@ import { SheetFooter } from '@/components/ui/sheet'
 import { applyApiErrors } from '@/lib/form-errors'
 import { isNotFound } from '@/lib/not-found'
 import type { BusinessHour, BusinessHourInput } from '@/types/appointment'
-import { useSaveBusinessHour } from './api'
-import { type AffectedCita, AVISO_TURNO, DIAS_SEMANA, normalizeTime, validateHours } from './schedule-utils'
+import { useBusinessHours, useSaveBusinessHour, useScheduleSettings } from './api'
+import {
+  type AffectedCita,
+  AVISO_TURNO,
+  DIAS_SEMANA,
+  MAX_TURNOS_POR_DIA,
+  normalizeTime,
+  overlappingShift,
+  TIME_24H,
+  validateHours,
+} from './schedule-utils'
 import { ScheduleSheet } from './ScheduleSheet'
 import { TimeField } from './TimeField'
 
-const schema = z
-  .object({ dia_semana: z.number(), hora_inicio: z.string(), hora_fin: z.string() })
-  .superRefine((values, ctx) => validateHours(values.hora_inicio, values.hora_fin, ctx))
+const DIA_NOMBRE = Object.fromEntries(DIAS_SEMANA.map(({ value, label }) => [value, label.toLowerCase()]))
 
-type FormValues = z.infer<typeof schema>
+/** Además del formato y del orden, revisa los cruces con los turnos ya cargados (el backend vuelve a validarlo). */
+function buildSchema(hours: BusinessHour[], maxTurnos: number, editingId?: number) {
+  return z
+    .object({ dia_semana: z.number(), hora_inicio: z.string(), hora_fin: z.string() })
+    .superRefine((values, ctx) => {
+      validateHours(values.hora_inicio, values.hora_fin, ctx)
+      const inicio = normalizeTime(values.hora_inicio)
+      const fin = normalizeTime(values.hora_fin)
+      if (!TIME_24H.test(inicio) || !TIME_24H.test(fin) || inicio >= fin) return
+      const otros = hours.filter((h) => h.dia_semana === values.dia_semana && h.id !== editingId)
+      if (otros.length >= maxTurnos) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['dia_semana'],
+          message: `El ${DIA_NOMBRE[values.dia_semana]} ya tiene ${maxTurnos} turnos de atención.`,
+        })
+        return
+      }
+      const cruce = overlappingShift(hours, values.dia_semana, inicio, fin, editingId)
+      if (cruce) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['hora_inicio'],
+          message: `El turno se cruza con el de ${cruce.hora_inicio} a ${cruce.hora_fin} del ${DIA_NOMBRE[cruce.dia_semana]}.`,
+        })
+      }
+    })
+}
+
+type FormValues = z.infer<ReturnType<typeof buildSchema>>
 
 interface BusinessHourSheetProps {
   open: boolean
@@ -36,11 +72,12 @@ interface BusinessHourSheetProps {
 /** Crear o editar un turno de atención. */
 export function BusinessHourSheet({ open, hour, defaultDay, onClose, onSaved }: BusinessHourSheetProps) {
   const save = useSaveBusinessHour()
+  const maxTurnos = useScheduleSettings().data?.max_turnos_por_dia ?? MAX_TURNOS_POR_DIA
   return (
     <ScheduleSheet
       open={open}
       title={hour ? 'Editar turno' : 'Agregar turno'}
-      description="Cada día admite hasta dos turnos, sin cruces. Horas en formato de 24 h."
+      description={`Cada día admite hasta ${maxTurnos} turnos, sin cruces. Horas en formato de 24 h.`}
       busy={save.isPending}
       onClose={onClose}
     >
@@ -56,8 +93,10 @@ function HourForm({
   onClose,
   onSaved,
 }: Pick<BusinessHourSheetProps, 'hour' | 'defaultDay' | 'onClose' | 'onSaved'> & { save: ReturnType<typeof useSaveBusinessHour> }) {
+  const { data: hours = [] } = useBusinessHours()
+  const maxTurnos = useScheduleSettings().data?.max_turnos_por_dia ?? MAX_TURNOS_POR_DIA
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(buildSchema(hours, maxTurnos, hour?.id)),
     defaultValues: {
       dia_semana: hour?.dia_semana ?? defaultDay ?? 1,
       hora_inicio: hour?.hora_inicio ?? '',

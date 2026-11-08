@@ -68,7 +68,7 @@ export function AppointmentStatusDialog({ appointment: cita, estado, onClose, on
         <>
           <p>
             Cita de <strong className="text-foreground">{cita.patient.nombre_completo}</strong> del{' '}
-            {formatDateLong(cita.fecha)} a las {cita.hora}.
+            {formatDateLong(cita.fecha)} de {cita.hora_inicio} a {cita.hora_fin}.
             {estado === 'cancelada' && ' La cita no se borra: queda registrada como cancelada y libera el horario.'}
           </p>
           <Field data-invalid={!!error} className="text-left">

@@ -1,6 +1,7 @@
 import type { z } from 'zod'
-import { formatDate } from '@/lib/dates'
-import type { CitaAfectada, ScheduleBlock } from '@/types/appointment'
+import { parseISO } from 'date-fns'
+import { addDaysApi, formatDate } from '@/lib/dates'
+import type { CitaAfectada, EstadoBloqueo, ScheduleBlock } from '@/types/appointment'
 import type { Rol } from '@/types/user'
 
 /** Días en orden ISO, como `dia_semana`. Lista fija: un día sin turnos no llega en la API. */
@@ -13,6 +14,9 @@ export const DIAS_SEMANA = [
   { value: 6, label: 'Sábado' },
   { value: 7, label: 'Domingo' },
 ]
+
+/** Respaldo mientras carga `/schedule/settings` (`max_turnos_por_dia` = `BusinessHour::MAX_TURNOS_POR_DIA`). */
+export const MAX_TURNOS_POR_DIA = 8
 
 export const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -42,6 +46,17 @@ export function validateHours(inicio: string, fin: string, ctx: z.RefinementCtx)
   }
 }
 
+/** Turno del mismo día que se cruza con `inicio`–`fin` (horas `HH:mm`), sin contar el que se edita. */
+export function overlappingShift(
+  hours: { id: number; dia_semana: number; hora_inicio: string; hora_fin: string }[],
+  dia: number,
+  inicio: string,
+  fin: string,
+  ignoreId?: number,
+) {
+  return hours.find((h) => h.dia_semana === dia && h.id !== ignoreId && inicio < h.hora_fin && h.hora_inicio < fin)
+}
+
 /** `25/12/2026` o `24/12/2026 – 26/12/2026`. */
 export function blockDates(block: ScheduleBlock) {
   const inicio = formatDate(block.fecha_inicio)
@@ -57,16 +72,45 @@ export function blockHours(block: ScheduleBlock) {
 export interface AffectedCita {
   id: number
   fecha: string
-  hora: string
+  hora_inicio: string
+  hora_fin: string
   paciente?: string
 }
 
 /** Conserva solo lo que se muestra. Aunque la API ya reduce la cita del admin, aquí tampoco se le deja pasar nada más. */
 export function toAffected(citas: CitaAfectada[], rol: Rol | undefined): AffectedCita[] {
-  return citas.map(({ id, fecha, hora, patient }) => ({
+  return citas.map(({ id, fecha, hora_inicio, hora_fin, patient }) => ({
     id,
     fecha,
-    hora,
+    hora_inicio,
+    hora_fin,
     ...(rol === 'medico' && patient && { paciente: patient.nombre_completo }),
   }))
+}
+
+export const ESTADO_BLOQUEO_LABELS: Record<EstadoBloqueo, string> = {
+  proximo: 'Próximo',
+  en_curso: 'En curso',
+  pasado: 'Terminado',
+}
+
+/** Lunes y domingo (`yyyy-MM-dd`) de la semana de `fecha`. */
+export function weekRange(fecha: string) {
+  const isoDay = (parseISO(fecha).getDay() + 6) % 7 // 0 = lunes
+  const from = addDaysApi(fecha, -isoDay)
+  return { from, to: addDaysApi(from, 6) }
+}
+
+/** `Doctor ausente hoy 10:00–11:00 · Compras` o `Doctor ausente el 12/11/2026 (todo el día) · Congreso`. */
+export function absenceSummary(block: ScheduleBlock, hoy: string) {
+  const cuando =
+    block.fecha_inicio <= hoy && block.fecha_fin >= hoy
+      ? block.fecha_inicio === block.fecha_fin
+        ? 'hoy'
+        : `hasta el ${formatDate(block.fecha_fin)}`
+      : block.fecha_inicio === block.fecha_fin
+        ? `el ${formatDate(block.fecha_inicio)}`
+        : `del ${formatDate(block.fecha_inicio)} al ${formatDate(block.fecha_fin)}`
+  const horas = block.dia_completo ? '(todo el día)' : `${block.hora_inicio}–${block.hora_fin}`
+  return `Doctor ausente ${cuando} ${horas} · ${block.motivo}`
 }

@@ -3,6 +3,7 @@ import {
   CalendarOffIcon,
   ClockIcon,
   HouseIcon,
+  StethoscopeIcon,
   UserCogIcon,
   UsersIcon,
   type LucideIcon,
@@ -18,7 +19,12 @@ export interface NavItem {
   icon: LucideIcon
   /** Roles que ven la opción y pueden entrar a la ruta (tabla de permisos de API.md). */
   roles: Rol[]
+  /** Nombre distinto para algún rol (mismo módulo y ruta). */
+  labelPorRol?: Partial<Record<Rol, string>>
 }
+
+/** Nombre del módulo para el rol: el médico ve «Bloqueo de agenda» donde los demás ven «Días no laborables». */
+export const navLabel = (item: NavItem, rol: Rol | undefined) => (rol && item.labelPorRol?.[rol]) ?? item.label
 
 const TODOS: Rol[] = ['admin', 'medico', 'secretaria']
 
@@ -27,7 +33,21 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/patients', label: 'Pacientes', icon: UsersIcon, roles: ['medico', 'secretaria'] },
   { to: '/appointments', label: 'Agenda', icon: CalendarDaysIcon, roles: ['medico', 'secretaria'] },
   { to: '/schedule/hours', label: 'Horario de atención', description: 'Defina los turnos de cada día.', icon: ClockIcon, roles: TODOS },
-  { to: '/schedule/blocks', label: 'Días no laborables', description: 'Registre feriados y otros días sin atención.', icon: CalendarOffIcon, roles: TODOS },
+  {
+    to: '/schedule/blocks',
+    label: 'Días no laborables',
+    labelPorRol: { medico: 'Bloqueo de agenda' },
+    description: 'Registre feriados, vacaciones y otros cierres del consultorio.',
+    icon: CalendarOffIcon,
+    roles: TODOS,
+  },
+  {
+    to: '/consultation-types',
+    label: 'Tipos de consulta',
+    description: 'Catálogo de tipos de consulta y su duración sugerida.',
+    icon: StethoscopeIcon,
+    roles: ['admin'],
+  },
   { to: '/users', label: 'Usuarios', description: 'Cree y administre las cuentas del personal.', icon: UserCogIcon, roles: ['admin'] },
 ]
 

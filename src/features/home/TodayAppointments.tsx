@@ -54,7 +54,10 @@ export function TodayAppointments({ query, showPhone = false }: TodayAppointment
               <ul className="divide-y divide-border">
                 {agenda.citas.map((cita) => (
                   <li key={cita.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className="w-12 shrink-0 font-medium tabular-nums">{cita.hora}</span>
+                    <span className="w-12 shrink-0 font-medium tabular-nums">
+                      {cita.hora_inicio}
+                      <span className="block text-xs font-normal text-muted-foreground">{cita.hora_fin}</span>
+                    </span>
                     <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0">
                         <p className="truncate font-medium">{cita.patient.nombre_completo}</p>
@@ -88,7 +91,6 @@ export function TodayAppointments({ query, showPhone = false }: TodayAppointment
       <AppointmentSheet
         appointment={selected}
         onClose={() => setSelected(null)}
-        duration={agenda?.duracion_cita}
         from="/"
       />
     </section>

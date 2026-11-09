@@ -47,6 +47,8 @@ export function useCreateConsultation() {
         // 'all': la agenda o el listado no están montados mientras se llena el formulario.
         queryClient.invalidateQueries({ queryKey: appointmentKeys.all, refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['consultations', 'patient', consulta.patient.id] }),
+        // Con `control_prenatal` cambian los controles y el n.º de controles del embarazo.
+        ...(consulta.control_prenatal ? [queryClient.invalidateQueries({ queryKey: ['pregnancies'] })] : []),
       ])
     },
   })

@@ -14,6 +14,7 @@ import { useAppointment } from '@/features/appointments/api'
 import { usePatient } from '@/features/patients/api'
 import { ApiError } from '@/lib/api'
 import { formatDate, todayApi } from '@/lib/dates'
+import { useOngoingPregnancy } from '@/features/pregnancies/api'
 import { useConsultation, useCreateConsultation, useUpdateConsultation } from './api'
 import { ConsultationForm } from './ConsultationForm'
 import { backLabel, useClinicalNav } from './navigation'
@@ -49,12 +50,13 @@ export function ConsultationCreatePage() {
   const patient = usePatient(patientId)
   const cita = useAppointment(citaId)
   const create = useCreateConsultation()
+  const pregnancy = useOngoingPregnancy(patientId)
 
   const p = patient.data
   const back = <BackLink to={from} state={{ list }} label={backLabel(from)} />
   const description = p ? `${p.nombre_completo} · ${p.numero_historia}` : undefined
 
-  if (patient.isLoading || cita.isLoading) return <Layout back={back} title="Nueva consulta">{loading}</Layout>
+  if (patient.isLoading || cita.isLoading || pregnancy.isLoading) return <Layout back={back} title="Nueva consulta">{loading}</Layout>
 
   const error = patient.error ?? cita.error
   if (error || !p || (citaId !== null && !cita.data)) {
@@ -116,6 +118,8 @@ export function ConsultationCreatePage() {
         patientLabel={`${p.nombre_completo} (${p.numero_historia})`}
         fixedDate={c?.fecha}
         defaultMotivo={c?.motivo ?? undefined}
+        // Si no se pudo cargar, el formulario sigue sin la sección: la consulta no depende del control.
+        pregnancy={pregnancy.data}
         context={
           c
             ? `Cita del ${formatDate(c.fecha)} de ${c.hora_inicio} a ${c.hora_fin}. Al registrar la consulta, la cita queda como atendida.`
@@ -128,7 +132,10 @@ export function ConsultationCreatePage() {
             patient_id: patientId,
             ...(c ? { appointment_id: c.id } : { fecha }),
           })
-          toast.success(c ? 'Consulta registrada. La cita quedó como atendida.' : 'Consulta registrada.')
+          const conControl = clinica.control_prenatal ? ' con su control prenatal' : ''
+          toast.success(
+            c ? `Consulta registrada${conControl}. La cita quedó como atendida.` : `Consulta registrada${conControl}.`,
+          )
           navigate(from, { replace: true, state: { list } })
         }}
       />

@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeletedPatientBadge } from '@/features/appointments/status'
 import { Item } from '@/features/medical-history/HistoryTab'
+import { ConsultationControlCard } from '@/features/pregnancies/ConsultationControlCard'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { useConsultation } from './api'
@@ -110,6 +111,8 @@ export function ConsultationDetailPage() {
           </dl>
         </CardContent>
       </Card>
+
+      <ConsultationControlCard consulta={c} canEdit={can.editClinical(user?.rol, c.patient)} list={list} />
 
       <p className="mt-4 text-xs text-muted-foreground">
         Registrada por {c.medico.nombre} el {formatDateTime(c.created_at)}

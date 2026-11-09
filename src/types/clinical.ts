@@ -1,3 +1,5 @@
+import type { PrenatalControl, PrenatalControlInput } from './pregnancy'
+
 /** Historia clínica y consultas (solo médico; API.md › Historia clínica y Consultas). */
 
 export interface MedicalHistory {
@@ -43,6 +45,8 @@ export interface Consultation {
   appointment_id: number | null
   patient: { id: number; nombre_completo: string; numero_historia: string; deleted_at: string | null }
   medico: { id: number; nombre: string }
+  /** Control prenatal vinculado; solo en el detalle, el alta y la corrección (no en listados). */
+  control_prenatal?: PrenatalControl | null
   created_at: string
   updated_at: string
 }
@@ -63,4 +67,6 @@ export interface ConsultationInput extends ConsultationClinicalInput {
   appointment_id?: number
   /** Solo sin cita; con cita la fecha es la de la cita. */
   fecha?: string
+  /** Control del embarazo en curso, guardado en la misma transacción. */
+  control_prenatal?: PrenatalControlInput
 }

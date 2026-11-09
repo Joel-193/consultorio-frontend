@@ -43,7 +43,8 @@ function TopBar() {
   const { pathname } = useLocation()
   const { toggleSidebar, isMobile } = useSidebar()
   const { user } = useAuth()
-  const item = findNavItem(pathname)
+  // Las consultas se abren desde la ficha del paciente: en el encabezado cuentan como «Pacientes».
+  const item = findNavItem(pathname.startsWith('/consultations/') ? '/patients' : pathname)
   const title = item ? navLabel(item, user?.rol) : 'Página no encontrada'
   const Icon = item?.icon
 

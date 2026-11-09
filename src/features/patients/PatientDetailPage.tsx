@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DeletedPatientBadge } from '@/features/appointments/status'
 import { ConsultationsTab } from '@/features/consultations/ConsultationsTab'
 import { HistoryTab } from '@/features/medical-history/HistoryTab'
+import { PregnanciesTab } from '@/features/pregnancies/PregnanciesTab'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { ESTADO_CIVIL_LABELS, type Patient } from '@/types/patient'
@@ -22,12 +23,12 @@ import { usePatient } from './api'
 import { DeletePatientButton } from './DeletePatientButton'
 import { usePatientNav } from './navigation'
 
-const TABS = ['datos', 'historia', 'consultas'] as const
+const TABS = ['datos', 'historia', 'consultas', 'embarazos'] as const
 type Tab = (typeof TABS)[number]
 
 /**
- * `/patients/:id` — ficha del paciente. El médico ve además las pestañas "Historia clínica" y
- * "Consultas" (`?tab=`) y, si el paciente fue eliminado, la ficha en solo lectura.
+ * `/patients/:id` — ficha del paciente. El médico ve además las pestañas "Historia clínica",
+ * "Consultas" y "Embarazos" (`?tab=`) y, si el paciente fue eliminado, la ficha en solo lectura.
  */
 export function PatientDetailPage() {
   const id = Number(useParams().id)
@@ -120,6 +121,7 @@ export function PatientDetailPage() {
             <TabsTrigger value="datos">Datos</TabsTrigger>
             <TabsTrigger value="historia">Historia clínica</TabsTrigger>
             <TabsTrigger value="consultas">Consultas</TabsTrigger>
+            <TabsTrigger value="embarazos">Embarazos</TabsTrigger>
           </TabsList>
           <TabsContent value="datos">
             <PatientData patient={patient} />
@@ -129,6 +131,14 @@ export function PatientDetailPage() {
           </TabsContent>
           <TabsContent value="consultas">
             <ConsultationsTab patientId={patient.id} canCreate={can.editClinical(user?.rol, patient)} list={list} />
+          </TabsContent>
+          <TabsContent value="embarazos">
+            <PregnanciesTab
+              patientId={patient.id}
+              patientName={patient.nombre_completo}
+              canEdit={can.editClinical(user?.rol, patient)}
+              list={list}
+            />
           </TabsContent>
         </Tabs>
       ) : (

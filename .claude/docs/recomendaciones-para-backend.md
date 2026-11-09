@@ -248,7 +248,7 @@ Reutilizar `affectedAppointments`, definir permisos por rol, agregar tests y act
 `pendingForBlock` y `useUpcomingAgenda`.
 
 ## 2026-11-06 - La secretaria no tiene una lista de citas que quedaron fuera del horario
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-07, commit backend `602bb07`: `GET /appointments/to-reschedule`, que también incluye las citas dentro de bloqueos)
 **Detectado en:** Horario de atención (RF26)
 **Prioridad:** el usuario decidió revisarla después del módulo de Embarazos.
 
@@ -271,7 +271,7 @@ Reutilizar la regla de `appointmentsLeftOutOfHours`, agregar tests por rol y act
 lista en Horario de atención, con «Reprogramar» para la secretaria.
 
 ## 2026-11-06 - Incluir el conteo de citas afectadas en la lista de bloqueos
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-08, commit backend `d95f306`: `citas_por_reprogramar` en `GET /schedule/blocks` para médico y secretaria; el frontend pide el detalle solo al desplegar, `605c1d7`)
 **Detectado en:** Días no laborables, citas por reprogramar (RF27)
 
 ### Problema
@@ -290,3 +290,97 @@ pocos, pero el número de llamadas crece con cada bloqueo registrado y cada refr
 ### Al implementarlo
 Omitir el campo para el admin (no tiene acceso a Citas), reutilizar la regla de `affectedAppointments`, agregar tests de
 conteo por rol y actualizar `API.md`. El frontend usaría el conteo y pediría `affected-appointments` solo al desplegar.
+
+## 2026-11-07 - Mensaje en inglés cuando la API responde 404
+**Estado:** Aplicado (2026-11-08, commit backend `0305523`)
+**Detectado en:** Horario y Días no laborables, revisión final
+
+### Problema
+Según `bootstrap/app.php`, el 404 de un modelo no se personaliza, por lo que su `message` sería del tipo
+`No query results for model [App\Models\ScheduleBlock] 1`. No se comprobó contra el backend en ejecución. El frontend ya lo
+reemplaza en los paneles de turnos, bloqueos y citas con «Este registro ya no existe.». En las demás pantallas, como eliminar
+un paciente o guardar una página de formulario, el toast global mostraría ese texto en inglés con el nombre interno del modelo.
+
+### Opciones
+- **A (recomendada): responder en español en `withExceptions`, con un mensaje genérico para todo 404 de la API.** Lo corrige en
+  un solo lugar y deja de exponer nombres de clases. Desventaja: los tests que comparen el texto actual deben cambiar.
+- **B: traducir solo en el frontend.** Sin cambios en el backend. Desventaja: el cliente reemplaza el `message` de cualquier
+  404, incluidos los que sí tengan un texto útil.
+- **C: dejarlo así.** Sin costo y poco frecuente con pocos usuarios. Desventaja: incumple la interfaz en español.
+
+### Al implementarlo
+Agregar un test de una ruta inexistente y de un modelo inexistente, y documentar el mensaje en `API.md`. El frontend puede
+mantener su mensaje en los paneles.
+
+## 2026-11-07 - Las notificaciones crecen sin límite
+**Estado:** Aplicado (2026-11-08, commit backend `192f1ec`)
+**Detectado en:** Notificaciones de cambios de horario
+
+### Problema
+`notifications` y `notification_recipients` no se depuran. Con pocos cambios de horario al año el volumen es bajo, pero las
+leídas antiguas se quedan para siempre y guardan nombres de pacientes en `datos` (LOPDP: conservar solo lo necesario).
+
+### Opciones
+- **A (recomendada): tarea programada que borre las notificaciones con más de 90 días**, como la purga diaria de tokens.
+  Sencilla y limita los datos personales guardados. Desventaja: se pierde el historial antiguo, que no se usa en ninguna pantalla.
+- **B: guardar solo los ids de las citas y armar los nombres al listar.** No duplica datos personales. Desventaja: si la cita
+  o el paciente cambian, la notificación ya no refleja lo que se avisó.
+- **C: dejarlo así.** Sin costo por ahora.
+
+### Al implementarlo
+Comando o `Schedule::call` en `routes/console.php`, test que borre solo las antiguas y nota en `API.md`.
+
+## 2026-11-08 - Un embarazo nuevo puede superponerse con uno anterior
+**Estado:** Pendiente
+**Detectado en:** Embarazos (verificación en el navegador)
+
+### Problema
+Al finalizar un embarazo con FUM 27/06/2026 se pudo registrar otro con FUM 01/09/2026 para la misma paciente. Solo se
+valida que haya un único embarazo `en_curso`, no que las fechas sean posibles: la FUM nueva cae dentro del embarazo
+anterior. Con un error de tipeo en la FUM, la ficha mostraría dos embarazos simultáneos y semanas incoherentes.
+
+### Opciones
+- **A (recomendada): 422 en `errors.fum` si la FUM nueva (o corregida) es anterior a la FUM del embarazo previo más
+  reciente + un mínimo razonable (p. ej. 4 semanas).** Simple y evita los casos absurdos. Desventaja: no conoce la fecha
+  real del parto, porque el embarazo no guarda fecha de finalización.
+- B: agregar `fecha_fin` al finalizar y validar contra ella. Más exacto. Desventaja: migración y un campo más en el
+  formulario de finalizar.
+- C: dejarlo así y confiar en el médico.
+
+### Al implementarlo
+Regla en `StorePregnancyRequest` y `UpdatePregnancyRequest`, tests de superposición y nota en `API.md`. El frontend ya
+muestra los 422 de `fum` bajo el campo.
+
+## 2026-11-08 - Los controles del seeder tienen alturas uterinas incoherentes
+**Estado:** Pendiente
+**Detectado en:** Embarazos (datos de prueba)
+
+### Problema
+En `tesis_seed`, la paciente HC-000009 tiene un control en la semana 8 con altura uterina de 27 cm y otro en la semana
+13 con 12,2 cm. La AU suele acompañar a las semanas (≈ semanas ± 2 cm desde la semana 20) y no se palpa antes de la
+semana 12. En la demo de la tesis, la tabla se ve poco creíble.
+
+### Opciones
+- **A (recomendada): en `PrenatalControlFactory`, AU `null` antes de la semana 12 y `semanas ± 2` después.** Pocas líneas.
+- B: dejarlo así: son datos ficticios.
+
+### Al implementarlo
+Ajustar la factory y, si el seeder la usa con valores fijos, el seeder. Correr `DatabaseSeederTest`.
+
+## 2026-11-08 - `POST /pregnancies/{id}/controls` acepta un control vacío
+**Estado:** Pendiente
+**Detectado en:** Embarazos (revisión de la rama)
+
+### Problema
+`POST /consultations` ya rechaza un `control_prenatal` vacío o con todo nulo (backend `232a8ae`), pero el endpoint
+propio de controles sigue creando una fila sin ningún dato. El frontend lo bloquea en «Registrar control prenatal», pero
+la API no. Un control vacío aparece en la tabla como una fila de guiones y suma en `controles_count`.
+
+### Opciones
+- **A (recomendada): reutilizar `StorePrenatalControlRequest::hasAnyMeasurement()` en su `after()`** → 422 en
+  `control_prenatal`/general «Ingrese al menos un dato del control prenatal.». Una línea y la misma regla en los dos caminos.
+- B: dejarlo así.
+
+### Al implementarlo
+Test en `PrenatalControlControllerTest` (POST sin datos → 422) y nota en `API.md`. Revisar que ningún test existente
+envíe un control vacío.

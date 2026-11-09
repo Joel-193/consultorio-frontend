@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL: string
+  /** `true`: contraseñas con mayúscula, minúscula, número y símbolo (igual que PASSWORD_STRICT del backend). */
+  readonly VITE_PASSWORD_STRICT?: string
 }
 
 interface ImportMeta {

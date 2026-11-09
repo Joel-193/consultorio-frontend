@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import { LoginPage } from '@/auth/LoginPage'
 import { RequireAuth } from '@/auth/RequireAuth'
-import { ModulePlaceholder } from '@/components/ModulePlaceholder'
 import { NotFoundPage } from '@/components/StatusPages'
 import { AppointmentCreatePage, AppointmentEditPage } from '@/features/appointments/AppointmentFormPages'
 import { AppointmentsListPage } from '@/features/appointments/AppointmentsListPage'
@@ -14,8 +13,11 @@ import { HistoryEditPage } from '@/features/medical-history/HistoryEditPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
+import { UserCreatePage, UserEditPage } from '@/features/users/UserFormPages'
+import { UsersPage } from '@/features/users/UsersPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { navItem } from '@/layouts/navigation'
 
@@ -24,16 +26,6 @@ const AgendaPage = lazy(() => import('@/features/appointments/AgendaPage').then(
 
 function CalendarLoading() {
   return <p className="py-12 text-center text-sm text-muted-foreground">Cargando calendario…</p>
-}
-
-/** Ruta de un módulo del menú, con los roles definidos en navigation.ts. */
-function moduleRoute(to: string) {
-  const item = navItem(to)
-  return (
-    <Route key={to} element={<RequireAuth roles={item.roles} />}>
-      <Route path={`${to}/*`} element={<ModulePlaceholder title={item.label} />} />
-    </Route>
-  )
 }
 
 export function App() {
@@ -90,7 +82,15 @@ export function App() {
             <Route path="/consultation-types" element={<ConsultationTypesPage />} />
           </Route>
 
-          {moduleRoute('/users')}
+          {/* Usuarios: solo el admin. */}
+          <Route element={<RequireAuth roles={navItem('/users').roles} />}>
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/users/new" element={<UserCreatePage />} />
+            <Route path="/users/:id/edit" element={<UserEditPage />} />
+          </Route>
+
+          {/* Mi perfil: todos los roles (foto y contraseña propias). */}
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

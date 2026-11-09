@@ -1,4 +1,4 @@
-import { MenuIcon } from 'lucide-react'
+import { MenuIcon, UserRoundCogIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -45,8 +45,10 @@ function TopBar() {
   const { user } = useAuth()
   // Las consultas se abren desde la ficha del paciente: en el encabezado cuentan como «Pacientes».
   const item = findNavItem(pathname.startsWith('/consultations/') ? '/patients' : pathname)
-  const title = item ? navLabel(item, user?.rol) : 'Página no encontrada'
-  const Icon = item?.icon
+  // «Mi perfil» no está en el menú lateral: se abre desde el menú del usuario.
+  const isProfile = pathname === '/profile'
+  const title = isProfile ? 'Mi perfil' : item ? navLabel(item, user?.rol) : 'Página no encontrada'
+  const Icon = isProfile ? UserRoundCogIcon : item?.icon
 
   return (
     <div className="sticky top-0 z-20 bg-background/85 px-3 pt-3 pb-3 backdrop-blur-sm sm:px-4 sm:pt-4 lg:px-6">

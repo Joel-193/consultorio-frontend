@@ -1,6 +1,8 @@
-import { ChevronDownIcon, Loader2Icon, LogOutIcon, MailIcon, ShieldCheckIcon } from 'lucide-react'
+import { ChevronDownIcon, Loader2Icon, LogOutIcon, MailIcon, ShieldCheckIcon, UserRoundCogIcon } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,12 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ROL_LABELS } from '@/types/user'
 
-function initials(nombre: string) {
-  const parts = nombre.trim().split(/\s+/)
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?'
-}
-
-/** Menú del usuario en la barra superior: datos de la sesión y cerrar sesión. */
+/** Menú del usuario en la barra superior: datos de la sesión, «Mi perfil» y cerrar sesión. */
 export function UserMenu() {
   const { user, logout } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -36,9 +33,7 @@ export function UserMenu() {
           className="h-10 min-w-0 gap-2 rounded-full pr-2 pl-1 sm:pr-3"
           aria-label={`Usuario: ${user.nombre}`}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {initials(user.nombre)}
-          </span>
+          <UserAvatar user={user} />
           <span className="hidden min-w-0 text-left leading-tight sm:block">
             <span className="block max-w-36 truncate text-sm font-medium lg:max-w-48">{user.nombre}</span>
             <span className="block truncate text-xs font-normal text-muted-foreground">{ROL_LABELS[user.rol]}</span>
@@ -59,6 +54,12 @@ export function UserMenu() {
           </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/profile">
+            <UserRoundCogIcon />
+            Mi perfil
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={loggingOut} onSelect={handleLogout}>
           {loggingOut ? <Loader2Icon className="animate-spin" /> : <LogOutIcon />}
           Cerrar sesión

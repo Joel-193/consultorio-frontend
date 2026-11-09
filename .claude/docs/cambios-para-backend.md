@@ -45,3 +45,35 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 - Qué debe hacer el backend: revisar el cambio, integrar la rama `feature/embarazos` en `main` cuando el usuario lo
   apruebe y registrarlo en su log de sesión.
 - Commit relacionado: backend `6de3fb5` y `232a8ae` (revisión: control vacío → 422, embarazo memoizado; 462 tests OK). Lo usa el frontend en `f9b73bb` y `4c502a5`.
+
+## 2026-11-08 - Usuarios: filtros, foto, celular, perfil propio y `PASSWORD_STRICT`
+**Estado:** Pendiente
+
+- Qué cambió (lo hizo la sesión del frontend, con autorización del usuario, en la rama `feature/usuarios` del backend):
+  - `GET /users`: `IndexUserRequest` con `search` (nombre o email, cada palabra, `whereLike`), `rol`, `activo` (`1`/`0`),
+    `sort` (`nombre`, `email`, `rol`, `created_at`, `-` = desc) y `per_page` (1–100). Scope `User::search`.
+  - Columna `users.foto` (`text`, nullable) con un data URI. `UserResource` agrega `foto` (también en `/login` y `/me`).
+  - `POST|DELETE /users/{user}/photo` (`UserPhotoController`, `UpdateUserPhotoRequest`:
+    `file|mimes:png,jpg,jpeg|max:1024|dimensions:max_width=512,max_height=512`). `UserPolicy::updatePhoto`: admin o el
+    propio usuario. El SPA recorta y reduce la foto a 256×256 JPEG (≈ 8 KB de data URI en la prueba).
+  - `PUT /users/{id}`: cambiar `password` revoca los tokens del usuario; el admin no puede cambiar la suya por aquí
+    (`prohibited` → «Cambie su propia contraseña desde «Mi perfil».»).
+  - `users.telefono` (`string(10)`, nullable en la tabla; obligatorio en la API): celular `^09\d{8}$`
+    (`User::TELEFONO_RULES`, mensaje en `lang/es/validation.php` → `custom.telefono.regex`). En `POST|PUT /users`,
+    `UserFactory` y `UserSeeder` (celulares fijos para admin, médico y secretarias).
+  - `PUT /me` (`AuthController@updateProfile`, `UpdateProfileRequest`): el propio usuario cambia `nombre` y `telefono`
+    (obligatorios); el resto de campos se ignora.
+  - `PUT /me/password` (`AuthController@updatePassword`, `UpdatePasswordRequest`): `current_password:sanctum`,
+    `confirmed`, `different:current_password`, `Password::defaults()`; revoca los demás tokens.
+  - `Password::defaults()` en `AppServiceProvider` según `config('auth.password_strict')` (`PASSWORD_STRICT`, por
+    defecto `false` = mín. 8; `true` = mayúscula, minúscula, número y símbolo). Agregado a `.env` y `.env.example`.
+  - Tests: `UserControllerTest` (+14), `UserPhotoControllerTest` (10), `AuthControllerTest` (+8). Suite: 496 OK; Pint.
+  - `API.md` (Auth y Usuarios) y Bruno (`Users/Subir foto`, `Users/Quitar foto`, `Auth/Cambiar contraseña`,
+    `Auth/Actualizar perfil`). Base local regenerada con `php artisan migrate:fresh --seed`.
+- Endpoints o datos afectados: `GET /users` (filtros nuevos), `User.foto` y `User.telefono` en todas las respuestas de
+  usuario, `POST|DELETE /users/{id}/photo`, `PUT /me` y `PUT /me/password` (nuevos). `POST /users` exige `telefono`
+  (incompatible con clientes que no lo envíen). Dos migraciones nuevas.
+- Qué debe hacer el backend: revisar el cambio, integrar `feature/usuarios` en `main` cuando el usuario lo apruebe,
+  registrarlo en su log de sesión y, en producción, poner `PASSWORD_STRICT=true` (igual que `VITE_PASSWORD_STRICT`).
+- Commit relacionado: backend `2b056d2` (rama `feature/usuarios`, sin integrar a `main`). Lo usa el frontend en la
+  misma rama.

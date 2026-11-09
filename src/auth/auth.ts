@@ -10,6 +10,8 @@ export interface AuthContextValue {
   logout: () => Promise<void>
   /** Vuelve a pedir `GET /me` y actualiza el usuario guardado. */
   me: () => Promise<User>
+  /** Reemplaza el usuario de la sesión (p. ej. tras cambiar su foto) sin pedir `GET /me`. */
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

@@ -384,3 +384,53 @@ la API no. Un control vacío aparece en la tabla como una fila de guiones y suma
 ### Al implementarlo
 Test en `PrenatalControlControllerTest` (POST sin datos → 422) y nota en `API.md`. Revisar que ningún test existente
 envíe un control vacío.
+
+## 2026-11-08 - `PUT /me/password` no tiene límite de intentos
+**Estado:** Pendiente
+**Detectado en:** Usuarios y Mi perfil (revisión de la rama `feature/usuarios`)
+
+### Problema
+Quien tenga un token robado (p. ej. una sesión abierta en una PC compartida) puede probar contraseñas actuales sin
+límite en `PUT /me/password`. Si acierta, cambia la clave y cierra las demás sesiones: el dueño pierde el acceso.
+
+### Opciones
+- **A (recomendada): `->middleware('throttle:6,1')` en la ruta** (o un limitador `password` por usuario como el de
+  login). Una línea; 429 tras 6 intentos por minuto.
+- B: dejarlo así: requiere un token válido, el riesgo es bajo en un consultorio pequeño.
+
+### Al implementarlo
+Test en `AuthControllerTest` (7.º intento → 429) y nota en `API.md` (sección Auth).
+
+## 2026-11-08 - La búsqueda distingue tildes («perez» no encuentra «Pérez»)
+**Estado:** Pendiente
+**Detectado en:** Usuarios (revisión); afecta igual a Pacientes
+
+### Problema
+`whereLike` usa `ILIKE`: ignora mayúsculas pero no tildes. Buscar «perez» o «maria» no encuentra «Pérez» ni «María»,
+algo habitual al escribir rápido. Hoy el frontend lo explica en el estado vacío de Pacientes («Revise la ortografía,
+incluidas las tildes»).
+
+### Opciones
+- **A (recomendada): extensión `unaccent` de PostgreSQL** y comparar `unaccent(columna) ILIKE unaccent(?)` en los
+  scopes `search` de `Patient` y `User`. Necesita una migración `CREATE EXTENSION IF NOT EXISTS unaccent`.
+- B: columna normalizada (sin tildes) mantenida por el modelo; más trabajo, sin depender de la extensión.
+- C: dejarlo así.
+
+### Al implementarlo
+Migración de la extensión (también en `tesis_test`), tests de búsqueda con y sin tilde en `PatientControllerTest` y
+`UserControllerTest`, y nota en `API.md`.
+
+## 2026-11-08 - `updatePassword` asume un token personal
+**Estado:** Pendiente
+**Detectado en:** Usuarios (revisión de la rama `feature/usuarios`)
+
+### Problema
+`AuthController@updatePassword` usa `currentAccessToken()->getKey()` para conservar la sesión actual. Con token
+Bearer funciona; si algún día se autentica por cookie (`TransientToken`), `getKey()` no existe y daría un 500.
+
+### Opciones
+- **A (recomendada): conservar solo si es `PersonalAccessToken`** (`instanceof`) y, si no, revocar todos los tokens.
+- B: dejarlo así mientras el SPA use solo Bearer (hoy es así).
+
+### Al implementarlo
+Un test con `Sanctum::actingAs` (token transitorio) que espere 204.

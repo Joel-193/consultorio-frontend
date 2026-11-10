@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { PrenatalControl, PrenatalControlInput } from '@/types/pregnancy'
+import { ApiError } from '@/lib/api'
 
 /** Sí / No / sin dato (los booleanos del control son opcionales). */
 export type TriState = 'sin_dato' | 'si' | 'no'
@@ -93,6 +94,15 @@ export function toControlInput(v: ControlValues): PrenatalControlInput {
     edema: fromTri(v.edema),
     observaciones: v.observaciones.trim() || null,
   }
+}
+
+/**
+ * Error 422 de `POST|PUT /pregnancies/{id}/controls` sin campo en el formulario: control vacío o embarazo cerrado
+ * (`control`), fecha fuera del embarazo (`fecha`) o consulta ya vinculada (`consultation_id`). `null` si no hay.
+ */
+export function controlGeneralError(error: unknown): string | null {
+  if (!(error instanceof ApiError) || !error.isValidation) return null
+  return error.fieldError('control') ?? error.fieldError('fecha') ?? error.fieldError('consultation_id') ?? null
 }
 
 /** ¿Se llenó algún dato del control? */

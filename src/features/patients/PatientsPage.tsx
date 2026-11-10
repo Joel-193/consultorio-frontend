@@ -202,7 +202,7 @@ export function PatientsPage() {
             <EmptyState
               icon={UserRoundSearchIcon}
               title="Sin resultados"
-              description="Ningún paciente coincide con la búsqueda o los filtros. Revise la ortografía, incluidas las tildes."
+              description="Ningún paciente coincide con la búsqueda o los filtros."
               action={
                 <Button variant="outline" onClick={() => params.clearFilters()}>
                   <FilterXIcon />

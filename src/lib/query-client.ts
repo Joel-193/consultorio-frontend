@@ -4,7 +4,7 @@ import { ApiError } from './api'
 
 /**
  * Errores generales → toast. Los que se manejan en otro lugar no se notifican:
- * 401 (redirige a /login), 422 (bajo cada campo) y 429 (lo muestra el login).
+ * 401 (redirige a /login), 422 (bajo cada campo) y 429 (cada pantalla con límite lo avisa: login, cambiar contraseña).
  */
 function notifyError(error: unknown) {
   if (!(error instanceof ApiError)) return

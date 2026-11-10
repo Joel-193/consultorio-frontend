@@ -10,6 +10,10 @@ export interface PasswordInput {
   password_confirmation: string
 }
 
+/** `PUT /me/password` admite 6 intentos por minuto (`throttle:6,1`). */
+export const MENSAJE_PASSWORD_429 =
+  'Demasiados intentos de cambiar la contraseña. Espere un minuto e intente de nuevo.'
+
 /** `PUT /me/password`: cambia la propia contraseña y cierra las otras sesiones (la actual sigue). */
 export function useChangePassword() {
   return useMutation({

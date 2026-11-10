@@ -9,9 +9,10 @@ import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { ApiError } from '@/lib/api'
 import { applyApiErrors } from '@/lib/form-errors'
 import { PASSWORD_RULES } from '@/lib/password'
-import { useChangePassword } from './api'
+import { MENSAJE_PASSWORD_429, useChangePassword } from './api'
 import { PersonalDataCard } from './PersonalDataCard'
 
 const schema = z
@@ -81,6 +82,10 @@ function ChangePasswordCard() {
       form.reset(EMPTY)
       toast.success('Contraseña actualizada. Se cerraron sus otras sesiones abiertas.')
     } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        toast.error(MENSAJE_PASSWORD_429, { id: 'password-429' })
+        return
+      }
       if (applyApiErrors(error, form.setError)) {
         const first = Object.keys(form.formState.errors)[0] as keyof FormValues | undefined
         if (first) form.setFocus(first)

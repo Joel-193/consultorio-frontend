@@ -8,13 +8,12 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { SheetFooter } from '@/components/ui/sheet'
 import { ScheduleSheet } from '@/features/schedule/ScheduleSheet'
-import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/dates'
 import { applyApiErrors } from '@/lib/form-errors'
 import type { PrenatalControl, PrenatalControlInput } from '@/types/pregnancy'
 import { useCreateControl, useUpdateControl } from './api'
 import { ControlFields } from './ControlFields'
-import { controlSchema, controlToValues, emptyControlValues, hasControlData, toControlInput, type ControlValues } from './control-schema'
+import { controlGeneralError, controlSchema, controlToValues, emptyControlValues, hasControlData, toControlInput, type ControlValues } from './control-schema'
 
 interface ControlFormSheetProps {
   open: boolean
@@ -80,10 +79,8 @@ function ControlForm({
       toast.success(control ? 'Control corregido.' : 'Control prenatal registrado.')
       onClose()
     } catch (error) {
-      if (applyApiErrors(error, form.setError) && error instanceof ApiError) {
-        // Fecha fuera del embarazo o consulta ya vinculada: no tienen campo en este formulario.
-        setGeneral(error.fieldError('fecha') ?? error.fieldError('consultation_id') ?? null)
-      }
+      // Control vacío, embarazo cerrado, fecha fuera del embarazo o consulta ya vinculada: sin campo propio.
+      if (applyApiErrors(error, form.setError)) setGeneral(controlGeneralError(error))
     }
   }
 

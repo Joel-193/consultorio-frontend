@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { BellIcon, CalendarDaysIcon, CheckCheckIcon, CheckIcon, MailOpenIcon, RotateCwIcon } from 'lucide-react'
+import { BabyIcon, BellIcon, CalendarDaysIcon, CheckCheckIcon, CheckIcon, MailOpenIcon, RotateCwIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { can } from '@/auth/permissions'
@@ -17,8 +17,9 @@ import { formatDate, formatDateTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { CitaPorReprogramar } from '@/types/appointment'
 import type { AppNotification } from '@/types/notification'
-import { ROL_LABELS, type Rol } from '@/types/user'
+import type { Rol } from '@/types/user'
 import { useMarkAllAsRead, useMarkAsRead, useNotifications, useUnreadCount } from './api'
+import { autorNotificacion, enlaceEmbarazo } from './notification-links'
 
 type Vista = 'todas' | 'no_leidas' | 'reprogramar'
 
@@ -192,7 +193,7 @@ function NotificacionItem({ notificacion: n, rol, idsPendientes, onRead, onNavig
   const navigate = useNavigate()
   const reprograma = can.manageAppointments(rol)
   const veAgenda = can.viewBlockAppointments(rol)
-  const autor = n.creado_por
+  const embarazo = enlaceEmbarazo(n)
 
   return (
     <li className={cn('flex gap-3 px-4 py-3', !n.leida && 'bg-accent/50')} onClick={onRead}>
@@ -206,6 +207,9 @@ function NotificacionItem({ notificacion: n, rol, idsPendientes, onRead, onNavig
       <div className={cn('min-w-0 flex-1 space-y-1.5', n.leida && 'text-muted-foreground')}>
         <div className="flex items-start justify-between gap-2">
           <p className={cn('text-sm', n.leida ? 'font-medium' : 'font-semibold text-foreground')}>
+            {n.tipo === 'embarazo_sin_cierre' && (
+              <BabyIcon className="mr-1.5 inline size-4 -translate-y-px align-middle text-muted-foreground" aria-hidden />
+            )}
             {n.titulo}
             <span className="sr-only">{n.leida ? ' (leída)' : ' (no leída)'}</span>
           </p>
@@ -230,7 +234,7 @@ function NotificacionItem({ notificacion: n, rol, idsPendientes, onRead, onNavig
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          {autor.nombre} ({ROL_LABELS[autor.rol]}) · {formatDateTime(n.created_at)}
+          {autorNotificacion(n)} · {formatDateTime(n.created_at)}
         </p>
         <p className="text-sm">{n.mensaje}</p>
 
@@ -271,7 +275,20 @@ function NotificacionItem({ notificacion: n, rol, idsPendientes, onRead, onNavig
         )}
 
         <div className="pt-0.5">
-          {veAgenda ? (
+          {embarazo ? (
+            <Button variant="link" size="sm" className="h-auto px-0" asChild>
+              <Link
+                to={embarazo}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onNavigate()
+                }}
+              >
+                <BabyIcon />
+                Ver embarazos de la paciente
+              </Link>
+            </Button>
+          ) : veAgenda ? (
             <Button
               variant="link"
               size="sm"

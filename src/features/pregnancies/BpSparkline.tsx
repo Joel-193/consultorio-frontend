@@ -57,7 +57,7 @@ export const BpSparkline = memo(function BpSparkline({ data, currentIndex, alert
           wrapperStyle={{ zIndex: 50 }}
           content={
             <ChartTooltipContent
-              className="min-w-36"
+              className="min-w-36 text-left"
               labelFormatter={(_, payload) => formatDate((payload?.[0]?.payload as BpPoint | undefined)?.fecha)}
               formatter={(value, name) => (
                 <div className="flex w-full items-center justify-between gap-3">

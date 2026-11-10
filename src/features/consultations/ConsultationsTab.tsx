@@ -26,13 +26,13 @@ const columns = col.columns([
   col.accessor('motivo', {
     header: 'Motivo',
     enableSorting: false,
-    cell: (info) => <span className="line-clamp-2 max-w-xs">{info.getValue()}</span>,
+    cell: (info) => <span className="mx-auto line-clamp-2 max-w-xs">{info.getValue()}</span>,
   }),
   col.accessor('diagnostico', {
     header: 'Diagnóstico',
     enableSorting: false,
     enableHiding: false,
-    cell: (info) => <span className="line-clamp-2 max-w-xs font-medium">{info.getValue()}</span>,
+    cell: (info) => <span className="mx-auto line-clamp-2 max-w-xs font-medium">{info.getValue()}</span>,
   }),
   col.accessor('cie10', {
     header: 'CIE-10',

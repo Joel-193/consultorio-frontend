@@ -64,7 +64,7 @@ const columns = col.columns([
     header: 'Motivo',
     enableSorting: false,
     cell: (info) => (
-      <span className="line-clamp-2 max-w-64">{info.getValue() ?? <span className="text-muted-foreground">—</span>}</span>
+      <span className="mx-auto line-clamp-2 max-w-64">{info.getValue() ?? <span className="text-muted-foreground">—</span>}</span>
     ),
   }),
   col.accessor('estado', {

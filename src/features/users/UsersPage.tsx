@@ -42,7 +42,7 @@ const columns = col.columns([
     enableSorting: sortable('nombre'),
     enableHiding: false,
     cell: ({ row }) => (
-      <span className="flex items-center gap-3">
+      <span className="inline-flex items-center gap-3">
         <UserAvatar user={row.original} />
         <span className="font-medium">{row.original.nombre}</span>
       </span>

@@ -211,7 +211,7 @@ export function DataTable<TData extends RowData>(props: DataTableProps<TData>) {
                               type="button"
                               onClick={header.column.getToggleSortingHandler()}
                               className={cn(
-                                '-ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted hover:text-foreground',
+                                'inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted hover:text-foreground',
                                 sorted && 'text-foreground',
                               )}
                               title={sortTitle(sorted)}
@@ -231,7 +231,7 @@ export function DataTable<TData extends RowData>(props: DataTableProps<TData>) {
                         </TableHead>
                       )
                     })}
-                    <TableHead className="w-px pr-4 text-right">Opciones</TableHead>
+                    <TableHead className="w-px pr-4">Opciones</TableHead>
                   </TableRow>
                 ))}
               </TableHeader>
@@ -244,7 +244,7 @@ export function DataTable<TData extends RowData>(props: DataTableProps<TData>) {
                       </TableCell>
                     ))}
                     <TableCell className="pr-4">
-                      <div className="flex items-center justify-end gap-0.5">{props.rowActions(row.original)}</div>
+                      <div className="flex items-center justify-center gap-0.5">{props.rowActions(row.original)}</div>
                     </TableCell>
                   </TableRow>
                 ))}

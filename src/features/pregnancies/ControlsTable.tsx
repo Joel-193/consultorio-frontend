@@ -39,7 +39,7 @@ export function ControlsTable({ controls, canEdit, onEdit, linkState }: Controls
   // Misma serie para todas las filas: el sparkline memoizado no se redibuja si los controles no cambian.
   const serie = useMemo(() => bpSeries(controls), [controls])
   const acciones = (c: PrenatalControl) => (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-center gap-1">
       {c.consultation_id && (
         <TableActionButton label="Ver consulta" icon={EyeIcon} to={`/consultations/${c.consultation_id}`} state={linkState} />
       )}
@@ -54,14 +54,14 @@ export function ControlsTable({ controls, canEdit, onEdit, linkState }: Controls
           <TableHeader>
             <TableRow>
               <TableHead>Fecha</TableHead>
-              <TableHead className="text-right">Semana</TableHead>
-              <TableHead className="text-right">Peso</TableHead>
-              <TableHead className="text-right">PA</TableHead>
-              <TableHead className="text-right">AU</TableHead>
-              <TableHead className="text-right">FCF</TableHead>
+              <TableHead>Semana</TableHead>
+              <TableHead>Peso</TableHead>
+              <TableHead>PA</TableHead>
+              <TableHead>AU</TableHead>
+              <TableHead>FCF</TableHead>
               <TableHead>Mov. fetales</TableHead>
               <TableHead>Edema</TableHead>
-              <TableHead className="text-right">Opciones</TableHead>
+              <TableHead>Opciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className="tabular-nums">
@@ -70,18 +70,18 @@ export function ControlsTable({ controls, canEdit, onEdit, linkState }: Controls
               return (
                 <TableRow key={c.id}>
                   <TableCell>{formatDate(c.fecha)}</TableCell>
-                  <TableCell className="text-right">{c.semanas_gestacion}</TableCell>
-                  <TableCell className="text-right">{num(c.peso, ' kg')}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <TableCell>{c.semanas_gestacion}</TableCell>
+                  <TableCell>{num(c.peso, ' kg')}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-center gap-2">
                       <Valor alerta={a.presion}>{pa(c)}</Valor>
                       {serie.indexById.has(c.id) && (
                         <BpSparkline data={serie.data} currentIndex={serie.indexById.get(c.id)!} alerta={a.presion} />
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right">{num(c.altura_uterina, ' cm')}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell>{num(c.altura_uterina, ' cm')}</TableCell>
+                  <TableCell>
                     <Valor alerta={a.fcf}>{num(c.fcf)}</Valor>
                   </TableCell>
                   <TableCell>{siNo(c.movimientos_fetales)}</TableCell>

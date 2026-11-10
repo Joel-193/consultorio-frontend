@@ -1,9 +1,11 @@
 import { CircleAlertIcon, EyeIcon, PencilIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { TableActionButton } from '@/components/data-table/TableActionButton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate } from '@/lib/dates'
 import type { PrenatalControl } from '@/types/pregnancy'
+import { bpSeries } from './bp-series'
+import { BpSparkline } from './BpSparkline'
 import { controlAlerts } from './control-schema'
 
 interface ControlsTableProps {
@@ -34,6 +36,8 @@ function Valor({ alerta, children }: { alerta: boolean; children: ReactNode }) {
 
 /** Controles en orden cronológico. En pantallas pequeñas, una fila por control en dos líneas. */
 export function ControlsTable({ controls, canEdit, onEdit, linkState }: ControlsTableProps) {
+  // Misma serie para todas las filas: el sparkline memoizado no se redibuja si los controles no cambian.
+  const serie = useMemo(() => bpSeries(controls), [controls])
   const acciones = (c: PrenatalControl) => (
     <div className="flex justify-end gap-1">
       {c.consultation_id && (
@@ -69,7 +73,12 @@ export function ControlsTable({ controls, canEdit, onEdit, linkState }: Controls
                   <TableCell className="text-right">{c.semanas_gestacion}</TableCell>
                   <TableCell className="text-right">{num(c.peso, ' kg')}</TableCell>
                   <TableCell className="text-right">
-                    <Valor alerta={a.presion}>{pa(c)}</Valor>
+                    <div className="flex items-center justify-end gap-2">
+                      <Valor alerta={a.presion}>{pa(c)}</Valor>
+                      {serie.indexById.has(c.id) && (
+                        <BpSparkline data={serie.data} currentIndex={serie.indexById.get(c.id)!} alerta={a.presion} />
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">{num(c.altura_uterina, ' cm')}</TableCell>
                   <TableCell className="text-right">

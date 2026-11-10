@@ -331,7 +331,7 @@ leídas antiguas se quedan para siempre y guardan nombres de pacientes en `datos
 Comando o `Schedule::call` en `routes/console.php`, test que borre solo las antiguas y nota en `API.md`.
 
 ## 2026-11-08 - Un embarazo nuevo puede superponerse con uno anterior
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commits backend `2b3b483`, `dc3800f`, `a987c83`: cierre con motivo y fecha, sin cruces por fecha de cierre y FUM + 4 semanas solo como respaldo, aviso al médico tras 44 semanas)
 **Detectado en:** Embarazos (verificación en el navegador)
 
 ### Problema
@@ -352,7 +352,7 @@ Regla en `StorePregnancyRequest` y `UpdatePregnancyRequest`, tests de superposic
 muestra los 422 de `fum` bajo el campo.
 
 ## 2026-11-08 - Los controles del seeder tienen alturas uterinas incoherentes
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commit backend `b09b00b`)
 **Detectado en:** Embarazos (datos de prueba)
 
 ### Problema
@@ -368,7 +368,7 @@ semana 12. En la demo de la tesis, la tabla se ve poco creíble.
 Ajustar la factory y, si el seeder la usa con valores fijos, el seeder. Correr `DatabaseSeederTest`.
 
 ## 2026-11-08 - `POST /pregnancies/{id}/controls` acepta un control vacío
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commit backend `b09b00b`; error en `errors.control`)
 **Detectado en:** Embarazos (revisión de la rama)
 
 ### Problema
@@ -386,7 +386,7 @@ Test en `PrenatalControlControllerTest` (POST sin datos → 422) y nota en `API.
 envíe un control vacío.
 
 ## 2026-11-08 - `PUT /me/password` no tiene límite de intentos
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commit backend `b09b00b`; `throttle:6,1`)
 **Detectado en:** Usuarios y Mi perfil (revisión de la rama `feature/usuarios`)
 
 ### Problema
@@ -402,7 +402,7 @@ límite en `PUT /me/password`. Si acierta, cambia la clave y cierra las demás s
 Test en `AuthControllerTest` (7.º intento → 429) y nota en `API.md` (sección Auth).
 
 ## 2026-11-08 - La búsqueda distingue tildes («perez» no encuentra «Pérez»)
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commit backend `2122dff`; pacientes y usuarios)
 **Detectado en:** Usuarios (revisión); afecta igual a Pacientes
 
 ### Problema
@@ -421,7 +421,7 @@ Migración de la extensión (también en `tesis_test`), tests de búsqueda con y
 `UserControllerTest`, y nota en `API.md`.
 
 ## 2026-11-08 - `updatePassword` asume un token personal
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, commit backend `b09b00b`; con token no personal revoca todos)
 **Detectado en:** Usuarios (revisión de la rama `feature/usuarios`)
 
 ### Problema

@@ -28,7 +28,7 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 - Commit relacionado: backend `5506e59` (usa los parámetros: frontend `dea56ea`).
 
 ## 2026-11-08 - Control prenatal guardado junto con la consulta (`control_prenatal`)
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, integrado en `main` con `a652495`)
 
 - Qué cambió (lo hizo la sesión del frontend, con autorización del usuario, en la rama `feature/embarazos` del backend):
   - `StoreConsultationRequest`: campo opcional `control_prenatal` con las reglas de
@@ -47,7 +47,7 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 - Commit relacionado: backend `6de3fb5` y `232a8ae` (revisión: control vacío → 422, embarazo memoizado; 462 tests OK). Lo usa el frontend en `f9b73bb` y `4c502a5`.
 
 ## 2026-11-08 - Usuarios: filtros, foto, celular, perfil propio y `PASSWORD_STRICT`
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-09, en `main` con `2b056d2`)
 
 - Qué cambió (lo hizo la sesión del frontend, con autorización del usuario, en la rama `feature/usuarios` del backend):
   - `GET /users`: `IndexUserRequest` con `search` (nombre o email, cada palabra, `whereLike`), `rol`, `activo` (`1`/`0`),

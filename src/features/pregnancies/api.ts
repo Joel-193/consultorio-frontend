@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { consultationKeys } from '@/features/consultations/api'
 import { api } from '@/lib/api'
 import type { Paginated, Resource } from '@/types/api'
-import type { Pregnancy, PregnancyInput, PrenatalControl, PrenatalControlInput } from '@/types/pregnancy'
+import type { ClosureInput, Pregnancy, PregnancyInput, PrenatalControl, PrenatalControlInput } from '@/types/pregnancy'
 
 export const pregnancyKeys = {
   all: ['pregnancies'] as const,
@@ -51,7 +51,20 @@ export function useCreatePregnancy() {
   })
 }
 
-/** `PUT /pregnancies/{id}`: corregir, finalizar o reabrir. Cambiar la FUM recalcula las semanas de los controles. */
+/**
+ * `POST /pregnancies/{id}/close`: cierra un embarazo en curso con motivo y fecha (422 campo por campo;
+ * ya cerrado → `errors.estado`).
+ */
+export function useClosePregnancy(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ClosureInput) =>
+      api.post<Resource<Pregnancy>>(`/pregnancies/${id}/close`, input).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pregnancyKeys.all }),
+  })
+}
+
+/** `PUT /pregnancies/{id}`: corregir (también el cierre) o reabrir (`estado: 'en_curso'` borra el cierre). Cambiar la FUM recalcula las semanas de los controles. */
 export function useUpdatePregnancy(id: number) {
   const queryClient = useQueryClient()
   return useMutation({

@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { addDays, format, parseISO } from 'date-fns'
-import { Loader2Icon, SaveIcon } from 'lucide-react'
+import { FlagIcon, Loader2Icon, SaveIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -25,13 +26,21 @@ import {
   type PregnancyStatus,
 } from '@/types/pregnancy'
 import { useCreatePregnancy, useUpdatePregnancy } from './api'
+import { ClosureFields } from './ClosureFields'
+import { addClosureIssues, closureShape, emptyClosureValues, toOptionalClosure } from './closure'
 
-const schema = z.object({
-  fum: z.string().min(1, 'Ingrese la FUM.'),
-  estado: z.enum(['en_curso', 'finalizado']),
-  riesgo: z.enum(['bajo', 'alto']),
-  observaciones: z.string().trim().max(5000, 'Máximo 5000 caracteres.'),
-})
+/** Los datos de cierre solo cuentan en un embarazo `finalizado`, y ahí son opcionales (antecedente o corrección). */
+const schema = z
+  .object({
+    fum: z.string().min(1, 'Ingrese la FUM.'),
+    estado: z.enum(['en_curso', 'finalizado']),
+    riesgo: z.enum(['bajo', 'alto']),
+    observaciones: z.string().trim().max(5000, 'Máximo 5000 caracteres.'),
+    ...closureShape,
+  })
+  .superRefine((v, zctx) => {
+    if (v.estado === 'finalizado') addClosureIssues(v, { fum: v.fum, hoy: todayApi(), requerido: false }, zctx)
+  })
 
 type FormValues = z.infer<typeof schema>
 
@@ -47,6 +56,8 @@ interface PregnancyFormSheetProps {
   /** Al registrar: hay un embarazo en curso, así que el nuevo solo puede ser uno anterior (finalizado). */
   hasOngoing?: boolean
   onClose: () => void
+  /** Registrar falló porque ya hay un embarazo en curso (otra pestaña o equipo): ir a cerrarlo. */
+  onGoToOngoing?: () => void
 }
 
 /** Registrar o corregir un embarazo (solo médico). */
@@ -77,6 +88,7 @@ function PregnancyForm({
   pregnancy,
   hasOngoing = false,
   onClose,
+  onGoToOngoing,
   create,
   update,
 }: Omit<PregnancyFormSheetProps, 'open'> & {
@@ -90,25 +102,29 @@ function PregnancyForm({
       estado: pregnancy?.estado ?? (hasOngoing ? 'finalizado' : 'en_curso'),
       riesgo: pregnancy?.riesgo ?? 'bajo',
       observaciones: pregnancy?.observaciones ?? '',
+      motivo_cierre: pregnancy?.motivo_cierre ?? emptyClosureValues.motivo_cierre,
+      fecha_cierre: pregnancy?.fecha_cierre ?? '',
+      observaciones_cierre: pregnancy?.observaciones_cierre ?? '',
     },
   })
-  const [pending, setPending] = useState<PregnancyInput | null>(null)
+  const [pending, setPending] = useState<Partial<PregnancyInput> | null>(null)
+  /** 422 «La paciente ya tiene un embarazo en curso…» (con FUM y semanas del otro). */
+  const [enCurso, setEnCurso] = useState<string | null>(null)
   const errors = form.formState.errors
   const fum = useWatch({ control: form.control, name: 'fum' })
+  const estado = useWatch({ control: form.control, name: 'estado' })
   const busy = create.isPending || update.isPending
 
-  const send = async (input: PregnancyInput) => {
+  const send = async (input: Partial<PregnancyInput>) => {
+    setEnCurso(null)
     try {
       if (pregnancy) await update.mutateAsync(input)
-      else await create.mutateAsync({ ...input, patient_id: patientId })
+      else await create.mutateAsync({ ...(input as PregnancyInput), patient_id: patientId })
       toast.success(pregnancy ? 'Embarazo corregido.' : 'Embarazo registrado.')
       onClose()
     } catch (error) {
-      // `patient_id` (ya hay uno en curso) no tiene campo propio: se muestra bajo «Estado».
-      if (applyApiErrors(error, form.setError) && error instanceof ApiError) {
-        const enCurso = error.fieldError('patient_id')
-        if (enCurso) form.setError('estado', { message: enCurso })
-      }
+      // `patient_id` (ya hay uno en curso) no tiene campo propio: aviso con acceso para cerrarlo.
+      if (applyApiErrors(error, form.setError) && error instanceof ApiError) setEnCurso(error.fieldError('patient_id') ?? null)
     }
   }
 
@@ -117,14 +133,11 @@ function PregnancyForm({
       form.setError('fum', { message: 'La FUM no puede ser futura.' })
       return
     }
-    const input: PregnancyInput = {
-      fum: v.fum,
-      estado: v.estado,
-      riesgo: v.riesgo,
-      observaciones: v.observaciones.trim() || null,
-    }
-    if (pregnancy) setPending(input)
-    else await send(input)
+    const base = { fum: v.fum, riesgo: v.riesgo, observaciones: v.observaciones.trim() || null }
+    const cierre = v.estado === 'finalizado' ? toOptionalClosure(v) : {}
+    // Al corregir no se cambia el estado: se cierra con «Cerrar embarazo» y se reabre con «Reabrir».
+    if (pregnancy) setPending({ ...base, ...cierre })
+    else await send({ ...base, estado: v.estado, ...cierre })
   })
 
   const select = <K extends 'estado' | 'riesgo'>(
@@ -160,6 +173,20 @@ function PregnancyForm({
   return (
     <form noValidate onSubmit={submit} className="flex flex-1 flex-col">
       <FieldGroup className="px-4">
+        {enCurso && (
+          <Alert variant="destructive">
+            <AlertTitle>No se registró el embarazo</AlertTitle>
+            <AlertDescription>
+              <p>{enCurso}</p>
+              {onGoToOngoing && (
+                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onGoToOngoing}>
+                  <FlagIcon />
+                  Cerrar el embarazo en curso
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
         <Field data-invalid={!!errors.fum}>
           <FieldLabel htmlFor="fum">FUM (fecha de última menstruación) *</FieldLabel>
           <Input id="fum" type="date" max={todayApi()} aria-invalid={!!errors.fum} {...form.register('fum')} />
@@ -167,7 +194,14 @@ function PregnancyForm({
           <FieldError errors={[errors.fum]} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          {select('estado', 'Estado', ESTADO_EMBARAZO_LABELS, !pregnancy && hasOngoing)}
+          {pregnancy ? (
+            <Field>
+              <FieldLabel>Estado</FieldLabel>
+              <p className="py-1.5 text-sm">{ESTADO_EMBARAZO_LABELS[pregnancy.estado]}</p>
+            </Field>
+          ) : (
+            select('estado', 'Estado', ESTADO_EMBARAZO_LABELS, hasOngoing)
+          )}
           {select('riesgo', 'Riesgo', RIESGO_LABELS)}
         </div>
         {!pregnancy && hasOngoing && (
@@ -180,6 +214,14 @@ function PregnancyForm({
           <Textarea id="observaciones" rows={3} maxLength={5000} {...form.register('observaciones')} />
           <FieldError errors={[errors.observaciones]} />
         </Field>
+        {estado === 'finalizado' && (
+          <>
+            <p className="text-sm font-medium">
+              Cierre del embarazo <span className="font-normal text-muted-foreground">(opcional)</span>
+            </p>
+            <ClosureFields form={form} requerido={false} disabled={busy} />
+          </>
+        )}
       </FieldGroup>
       <SheetFooter>
         <Button type="submit" disabled={busy}>

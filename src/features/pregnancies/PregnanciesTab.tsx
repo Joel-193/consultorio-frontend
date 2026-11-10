@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
-import { BabyIcon, ChevronDownIcon, FlagIcon, PencilIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react'
+import { BabyIcon, ChevronDownIcon, FlagIcon, PencilIcon, PlusIcon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
@@ -12,13 +12,18 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { formatDate, todayApi } from '@/lib/dates'
-import { RIESGO_LABELS, type Pregnancy, type PrenatalControl } from '@/types/pregnancy'
+import { MOTIVO_CIERRE_LABELS, RIESGO_LABELS, type Pregnancy, type PrenatalControl } from '@/types/pregnancy'
 import { usePatientPregnancies, usePregnancyControls, useUpdatePregnancy } from './api'
+import { puedeReabrir } from './closure'
+import { ClosePregnancySheet } from './ClosePregnancySheet'
 import { ControlFormSheet } from './ControlFormSheet'
 import { ControlsTable } from './ControlsTable'
 import { PregnancyFormSheet } from './PregnancyFormSheet'
 
-/** Pasada esta semana, un embarazo en curso probablemente ya terminó y falta finalizarlo. */
+/**
+ * Pasada esta semana, un embarazo en curso probablemente ya terminó y falta cerrarlo. Desde la 44
+ * (`sin_cierre_hace_mucho`, la calcula el backend) el aviso es de probable abandono.
+ */
 const SEMANAS_AVISO = 42
 
 interface PregnanciesTabProps {
@@ -40,6 +45,8 @@ export function PregnanciesTab({ patientId, patientName, canEdit, list }: Pregna
   const location = useLocation()
   const linkState = { from: location.pathname + location.search, list }
   const [sheet, setSheet] = useState<Sheet>(null)
+  /** Panel «Cerrar embarazo» del embarazo en curso. */
+  const [closing, setClosing] = useState(false)
 
   if (query.isLoading) {
     return (
@@ -57,15 +64,24 @@ export function PregnanciesTab({ patientId, patientName, canEdit, list }: Pregna
   const editControl = (pregnancyId: number) => (control: PrenatalControl) =>
     setSheet({ kind: 'control', pregnancyId, control })
 
+  /** Registrar falló porque ya había uno en curso que esta pantalla no mostraba: recargar y abrir su cierre. */
+  const goToOngoing = () => {
+    setSheet(null)
+    setClosing(true)
+    void query.refetch().then((r) => {
+      if (!r.data?.some((p) => p.estado === 'en_curso')) setClosing(false)
+    })
+  }
+
   return (
     <div className="space-y-4">
       {ongoing ? (
         <>
           <OngoingSummary
             pregnancy={ongoing}
-            patientName={patientName}
             canEdit={canEdit}
             onEdit={() => setSheet({ kind: 'pregnancy', pregnancy: ongoing })}
+            onClose={() => setClosing(true)}
           />
           <Card>
             <CardHeader>
@@ -119,6 +135,8 @@ export function PregnanciesTab({ patientId, patientName, canEdit, list }: Pregna
                     pregnancy={p}
                     canEdit={canEdit}
                     onEdit={() => setSheet({ kind: 'pregnancy', pregnancy: p })}
+                    canReopen={!ongoing && puedeReabrir(p.fum, todayApi())}
+                    patientName={patientName}
                     onEditControl={editControl(p.id)}
                     linkState={linkState}
                   />
@@ -136,6 +154,12 @@ export function PregnanciesTab({ patientId, patientName, canEdit, list }: Pregna
         pregnancy={sheet?.kind === 'pregnancy' ? sheet.pregnancy : undefined}
         hasOngoing={!!ongoing}
         onClose={() => setSheet(null)}
+        onGoToOngoing={goToOngoing}
+      />
+      <ClosePregnancySheet
+        pregnancy={closing ? (ongoing ?? null) : null}
+        patientName={patientName}
+        onClose={() => setClosing(false)}
       />
       <ControlFormSheet
         open={sheet?.kind === 'control'}
@@ -153,33 +177,17 @@ function RiskBadge({ riesgo }: { riesgo: Pregnancy['riesgo'] }) {
 
 function OngoingSummary({
   pregnancy: p,
-  patientName,
   canEdit,
   onEdit,
+  onClose,
 }: {
   pregnancy: Pregnancy
-  patientName: string
   canEdit: boolean
   onEdit: () => void
+  onClose: () => void
 }) {
-  const update = useUpdatePregnancy(p.id)
-  const [confirming, setConfirming] = useState(false)
   const dias = differenceInCalendarDays(parseISO(p.fpp), parseISO(todayApi()))
   const semanas = p.semanas_actuales ?? 0
-
-  const finalizar = async () => {
-    try {
-      await update.mutateAsync({ estado: 'finalizado' })
-      toast.success('Embarazo finalizado.')
-    } catch (error) {
-      // Los 422 no pasan por el toast global; sin conexión, 403 y 5xx ya se avisan allí.
-      if (error instanceof ApiError && error.isValidation) {
-        toast.error(error.fieldError('estado') ?? error.fieldError('fum') ?? error.message)
-      }
-    } finally {
-      setConfirming(false)
-    }
-  }
 
   return (
     <Card>
@@ -194,9 +202,9 @@ function OngoingSummary({
               <PencilIcon />
               Corregir
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            <Button variant="outline" size="sm" onClick={onClose}>
               <FlagIcon />
-              Finalizar
+              Cerrar
             </Button>
           </CardAction>
         )}
@@ -228,26 +236,36 @@ function OngoingSummary({
           </dl>
         </div>
         {p.observaciones && <p className="text-sm whitespace-pre-line">{p.observaciones}</p>}
-        {semanas > SEMANAS_AVISO && (
-          <Alert>
+        {p.sin_cierre_hace_mucho ? (
+          <Alert variant="destructive">
             <TriangleAlertIcon />
-            <AlertTitle>¿El embarazo ya terminó?</AlertTitle>
+            <AlertTitle>Probable abandono: el embarazo sigue sin cierre</AlertTitle>
             <AlertDescription>
-              Lleva más de {SEMANAS_AVISO} semanas. Si ya terminó, finalícelo: después de la semana 45 no se pueden
-              registrar controles.
+              <p>
+                Lleva {semanas} semanas desde la FUM sin desenlace registrado. Ciérrelo indicando el motivo (parto o
+                cesárea, aborto o pérdida, abandono, traslado u otro).
+              </p>
+              {canEdit && (
+                <Button variant="outline" size="sm" className="mt-2" onClick={onClose}>
+                  <FlagIcon />
+                  Cerrar embarazo
+                </Button>
+              )}
             </AlertDescription>
           </Alert>
+        ) : (
+          semanas > SEMANAS_AVISO && (
+            <Alert>
+              <TriangleAlertIcon />
+              <AlertTitle>¿El embarazo ya terminó?</AlertTitle>
+              <AlertDescription>
+                Lleva más de {SEMANAS_AVISO} semanas. Si ya terminó, ciérrelo: después de la semana 45 no se pueden
+                registrar controles.
+              </AlertDescription>
+            </Alert>
+          )
         )}
       </CardContent>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        pending={update.isPending}
-        title="¿Finalizar el embarazo?"
-        description={`Embarazo de ${patientName} (FPP ${formatDate(p.fpp)}). Pasará a «Embarazos anteriores»; se puede reabrir con «Corregir».`}
-        confirmLabel="Finalizar embarazo"
-        onConfirm={() => void finalizar()}
-      />
     </Card>
   )
 }
@@ -270,52 +288,112 @@ function Controls({
   return <ControlsTable controls={query.data} canEdit={canEdit} onEdit={onEdit} linkState={linkState} />
 }
 
+/** «Parto · 10/08/2026 · semana 39», o aviso si el antecedente no tiene datos de cierre. */
+function cierreResumen(p: Pregnancy) {
+  if (!p.motivo_cierre && !p.fecha_cierre) return 'Sin datos de cierre'
+  return [
+    p.motivo_cierre ? MOTIVO_CIERRE_LABELS[p.motivo_cierre] : 'Motivo sin registrar',
+    p.fecha_cierre && `cerrado el ${formatDate(p.fecha_cierre)}`,
+    p.semanas_al_cierre !== null && `${p.semanas_al_cierre} ${p.semanas_al_cierre === 1 ? 'semana' : 'semanas'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function PreviousPregnancy({
   pregnancy: p,
+  patientName,
   canEdit,
+  canReopen,
   onEdit,
   onEditControl,
   linkState,
 }: {
   pregnancy: Pregnancy
+  patientName: string
   canEdit: boolean
+  /** Sin otro embarazo en curso y sin pasar de 45 semanas al reabrirlo. */
+  canReopen: boolean
   onEdit: () => void
   onEditControl: (c: PrenatalControl) => void
   linkState: unknown
 }) {
   const [open, setOpen] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const update = useUpdatePregnancy(p.id)
   const count = p.controles_count ?? 0
+
+  const reabrir = async () => {
+    try {
+      await update.mutateAsync({ estado: 'en_curso' })
+      toast.success('Embarazo reabierto.')
+    } catch (error) {
+      // Los 422 (otro en curso, fechas cruzadas, más de 45 semanas) no pasan por el toast global.
+      if (error instanceof ApiError && error.isValidation) {
+        toast.error(error.fieldError('estado') ?? error.fieldError('fum') ?? error.message)
+      }
+    } finally {
+      setReopening(false)
+    }
+  }
+
   return (
     <li className="py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-w-0 flex-1 items-start gap-2 rounded-md text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          <ChevronDownIcon className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
-          <span className="min-w-0 tabular-nums">
-            <span className="font-medium">FPP {formatDate(p.fpp)}</span>
-            <span className="text-muted-foreground">
-              {' '}· FUM {formatDate(p.fum)} · {count} {count === 1 ? 'control' : 'controles'}
+          <ChevronDownIcon className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+          <span className="min-w-0 space-y-0.5 tabular-nums">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium">FPP {formatDate(p.fpp)}</span>
+              <span className="text-muted-foreground">
+                FUM {formatDate(p.fum)} · {count} {count === 1 ? 'control' : 'controles'}
+              </span>
+              <RiskBadge riesgo={p.riesgo} />
             </span>
+            <span className="block text-muted-foreground">{cierreResumen(p)}</span>
           </span>
-          <RiskBadge riesgo={p.riesgo} />
         </button>
         {canEdit && (
-          <Button variant="ghost" size="sm" onClick={onEdit}>
-            <PencilIcon />
-            Corregir
-          </Button>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" onClick={onEdit}>
+              <PencilIcon />
+              Corregir
+            </Button>
+            {canReopen && (
+              <Button variant="ghost" size="sm" onClick={() => setReopening(true)}>
+                <RotateCcwIcon />
+                Reabrir
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {open && (
         <div className="mt-3 space-y-3 pl-6">
+          {p.observaciones_cierre && (
+            <p className="text-sm whitespace-pre-line">
+              <span className="text-muted-foreground">Cierre: </span>
+              {p.observaciones_cierre}
+            </p>
+          )}
           {p.observaciones && <p className="text-sm whitespace-pre-line text-muted-foreground">{p.observaciones}</p>}
           <Controls pregnancyId={p.id} canEdit={canEdit} onEdit={onEditControl} linkState={linkState} />
         </div>
       )}
+      <ConfirmDialog
+        open={reopening}
+        onOpenChange={setReopening}
+        pending={update.isPending}
+        title="¿Reabrir el embarazo?"
+        description={`Embarazo de ${patientName} (FUM ${formatDate(p.fum)}). Volverá a estar en curso y se borrarán sus datos de cierre (motivo, fecha y observaciones). Úselo solo si se cerró por error.`}
+        confirmLabel="Reabrir embarazo"
+        onConfirm={() => void reabrir()}
+      />
     </li>
   )
 }

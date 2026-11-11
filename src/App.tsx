@@ -13,6 +13,8 @@ import { HistoryEditPage } from '@/features/medical-history/HistoryEditPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
+import { CashClosingPage } from '@/features/payments/CashClosingPage'
+import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
@@ -69,6 +71,12 @@ export function App() {
               <Route path="/appointments/new" element={<AppointmentCreatePage />} />
               <Route path="/appointments/:id/edit" element={<AppointmentEditPage />} />
             </Route>
+          </Route>
+
+          {/* Pagos y cierre de caja: la secretaria gestiona; el admin solo lee (el médico ve el estado en la consulta). */}
+          <Route element={<RequireAuth roles={navItem('/payments').roles} />}>
+            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/payments/cash-closing" element={<CashClosingPage />} />
           </Route>
 
           {/* Todos los roles ven; admin y médico gestionan (los botones se ocultan a la secretaria). */}

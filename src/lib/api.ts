@@ -47,6 +47,8 @@ interface RequestOptions {
   signal?: AbortSignal
   /** false en `POST /login`: no envía token ni trata el 401 como sesión vencida. */
   auth?: boolean
+  /** `blob`: devuelve el archivo (p. ej. un PDF) en lugar de JSON. */
+  responseType?: 'json' | 'blob'
 }
 
 function buildUrl(path: string, query?: Query) {
@@ -58,7 +60,7 @@ function buildUrl(path: string, query?: Query) {
 }
 
 async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const { query, body, signal, auth = true } = options
+  const { query, body, signal, auth = true, responseType = 'json' } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   const isForm = body instanceof FormData
   // Con FormData el navegador pone el Content-Type (multipart con su boundary).
@@ -82,6 +84,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   }
 
   if (response.status === 204) return undefined as T
+  if (response.ok && responseType === 'blob') return (await response.blob()) as T
 
   const data = (await response.json().catch(() => null)) as unknown
 
@@ -116,6 +119,9 @@ export const api = {
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>('PATCH', path, { ...options, body }),
   delete: <T = void>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options),
+  /** GET de un archivo con el token (PDF): los enlaces directos no llevan el `Authorization`. */
+  blob: (path: string, options?: Omit<RequestOptions, 'body' | 'responseType'>) =>
+    request<Blob>('GET', path, { ...options, responseType: 'blob' }),
   /** POST multipart (subir archivos). */
   upload: <T>(path: string, form: FormData, options?: Omit<RequestOptions, 'body'>) =>
     request<T>('POST', path, { ...options, body: form }),

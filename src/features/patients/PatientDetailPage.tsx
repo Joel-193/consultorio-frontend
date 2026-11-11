@@ -1,4 +1,4 @@
-import { ArchiveIcon, PencilIcon, UserRoundXIcon } from 'lucide-react'
+import { ArchiveIcon, PencilIcon, ReceiptIcon, UserRoundXIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { can } from '@/auth/permissions'
@@ -219,6 +219,13 @@ function PatientActions({ patient, list }: { patient: Patient; list: string }) {
 
   return (
     <>
+      {/* Historial de pagos del paciente (RF20): el listado de pagos busca por n.º de historia. */}
+      <Button asChild variant="outline">
+        <Link to={`/payments?search=${encodeURIComponent(patient.numero_historia)}`}>
+          <ReceiptIcon />
+          Pagos
+        </Link>
+      </Button>
       <Button asChild variant="outline">
         <Link to={`/patients/${patient.id}/edit`} state={{ from: `/patients/${patient.id}`, list }}>
           <PencilIcon />

@@ -434,3 +434,25 @@ Bearer funciona; si algún día se autentica por cookie (`TransientToken`), `get
 
 ### Al implementarlo
 Un test con `Sanctum::actingAs` (token transitorio) que espere 204.
+
+## 2026-11-10 - Diseño del módulo de pagos (efectivo y transferencia)
+**Estado:** Aplicado (2026-11-10, commit backend `2c42599`)
+**Detectado en:** planificación del módulo Pagos
+
+### Problema
+`TITULACION.md` solo preveía pagos en efectivo y `API.md` no tenía endpoints de pagos, así que el frontend no podía
+construir el módulo. El consultorio también recibe transferencias, que hay que verificar en el banco antes de darlas
+por cobradas, y el recibo no puede presentarse como factura (requiere autorización del SRI, fuera del alcance).
+
+### Opciones
+- A (recomendada, aprobada): efectivo y transferencia; la transferencia nace `pendiente` hasta confirmarla. Pagos
+  inmutables (se anulan con motivo, quién y cuándo), n.º de recibo correlativo que no se reutiliza, recibo PDF en el
+  backend con dompdf (A5, tablas, «Este documento no constituye factura»), cierre de caja con totales por método.
+  Ventaja: datos y numeración en un solo lugar; la misma librería sirve para los reportes PDF.
+- B: generar el PDF en el navegador (`@react-pdf/renderer`). Descartada: duplica datos y numeración en el cliente.
+- C: solo efectivo. Descartada: no refleja cómo cobra el consultorio.
+
+### Al implementarlo
+Roles: secretaria registra, confirma y anula; admin solo lee; médico solo ve `estado_pago` en la consulta.
+Migración nueva (`metodo_pago`, `referencia`, `banco`, `numero_recibo`, confirmación y anulación) con CHECK en BD,
+tests de estados, roles, numeración, anulación y cierre de caja; `API.md`, `TITULACION.md` y Bruno actualizados.

@@ -1,3 +1,4 @@
+import type { EstadoPagoConsulta } from './payment'
 import type { PrenatalControl, PrenatalControlInput } from './pregnancy'
 
 /** Historia clínica y consultas (solo médico; API.md › Historia clínica y Consultas). */
@@ -47,6 +48,8 @@ export interface Consultation {
   medico: { id: number; nombre: string }
   /** Control prenatal vinculado; solo en el detalle, el alta y la corrección (no en listados). */
   control_prenatal?: PrenatalControl | null
+  /** Pagos de la consulta (lo único de pagos que ve el médico). */
+  estado_pago: EstadoPagoConsulta
   created_at: string
   updated_at: string
 }

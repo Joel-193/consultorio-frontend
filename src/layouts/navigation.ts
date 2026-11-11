@@ -3,6 +3,7 @@ import {
   CalendarOffIcon,
   ClockIcon,
   HouseIcon,
+  ReceiptIcon,
   StethoscopeIcon,
   UserCogIcon,
   UsersIcon,
@@ -32,6 +33,13 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Inicio', icon: HouseIcon, roles: TODOS },
   { to: '/patients', label: 'Pacientes', icon: UsersIcon, roles: ['medico', 'secretaria'] },
   { to: '/appointments', label: 'Agenda', icon: CalendarDaysIcon, roles: ['medico', 'secretaria'] },
+  {
+    to: '/payments',
+    label: 'Pagos',
+    description: 'Consulte los pagos, los recibos y el cierre de caja.',
+    icon: ReceiptIcon,
+    roles: ['admin', 'secretaria'],
+  },
   { to: '/schedule/hours', label: 'Horario de atención', description: 'Defina los turnos de cada día.', icon: ClockIcon, roles: TODOS },
   {
     to: '/schedule/blocks',

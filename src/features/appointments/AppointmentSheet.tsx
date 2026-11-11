@@ -5,6 +5,7 @@ import {
   FileTextIcon,
   IdCardIcon,
   PhoneIcon,
+  ReceiptIcon,
   UserIcon,
   type LucideIcon,
   StethoscopeIcon,
@@ -177,6 +178,15 @@ function SheetBody({ initial, from, onClose }: SheetBodyProps) {
               )
             })}
           </div>
+        )}
+        {/* Cobrar una cita atendida: abre «Registrar pago» con el paciente y la cita (vincula la consulta). */}
+        {can.managePayments(user?.rol) && cita.estado === 'atendida' && !p.deleted_at && (
+          <Button asChild>
+            <Link to="/payments" state={{ cobrar: { patientId: p.id, appointmentId: cita.id } }}>
+              <ReceiptIcon />
+              Registrar pago
+            </Link>
+          </Button>
         )}
         {canReschedule && (
           <Button variant="outline" asChild>

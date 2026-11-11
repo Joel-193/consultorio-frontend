@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/dates'
 import type { Consultation } from '@/types/clinical'
 import { usePatientConsultations } from './api'
+import { ConsultationPaymentBadge } from '@/features/payments/status'
 
 const col = columnHelper<Consultation>()
 
@@ -43,6 +44,11 @@ const columns = col.columns([
     id: 'medico',
     header: 'Médico',
     enableSorting: false,
+  }),
+  col.accessor('estado_pago', {
+    header: 'Pago',
+    enableSorting: false,
+    cell: (info) => <ConsultationPaymentBadge estado={info.getValue()} />,
   }),
 ])
 
@@ -128,6 +134,7 @@ export function ConsultationsTab({ patientId, canCreate, list }: ConsultationsTa
             </p>
             <p className="line-clamp-2 font-medium">{c.diagnostico}</p>
             <p className="line-clamp-1 text-sm text-muted-foreground">{c.motivo}</p>
+            <ConsultationPaymentBadge estado={c.estado_pago} />
           </>
         )}
       />

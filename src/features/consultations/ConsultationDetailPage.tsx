@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DeletedPatientBadge } from '@/features/appointments/status'
+import { ConsultationPaymentBadge } from '@/features/payments/status'
 import { Item } from '@/features/medical-history/HistoryTab'
 import { ConsultationControlCard } from '@/features/pregnancies/ConsultationControlCard'
 import { ApiError } from '@/lib/api'
@@ -66,6 +67,7 @@ export function ConsultationDetailPage() {
               {c.patient.numero_historia}
             </Badge>
             {c.patient.deleted_at && <DeletedPatientBadge />}
+            <ConsultationPaymentBadge estado={c.estado_pago} />
           </span>
         }
         actions={

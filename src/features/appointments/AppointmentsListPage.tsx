@@ -50,8 +50,9 @@ const columns = col.columns([
     header: 'Paciente',
     enableSorting: false,
     enableHiding: false,
+    // Nombres largos: hasta dos líneas en lugar de ensanchar la tabla (las celdas no hacen salto por defecto).
     cell: ({ row }) => (
-      <span>
+      <span className="mx-auto block max-w-56 whitespace-normal">
         <span className="font-medium">
           {row.original.patient.apellidos} {row.original.patient.nombres}
         </span>
@@ -64,7 +65,7 @@ const columns = col.columns([
     header: 'Motivo',
     enableSorting: false,
     cell: (info) => (
-      <span className="mx-auto line-clamp-2 max-w-64">{info.getValue() ?? <span className="text-muted-foreground">—</span>}</span>
+      <span className="mx-auto line-clamp-2 max-w-48 whitespace-normal">{info.getValue() ?? <span className="text-muted-foreground">—</span>}</span>
     ),
   }),
   col.accessor('estado', {

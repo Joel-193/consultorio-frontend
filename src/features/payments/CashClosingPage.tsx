@@ -16,7 +16,8 @@ import type { CashSummary, Payment } from '@/types/payment'
 import { useCashClosing } from './api'
 import { PaymentActions } from './PaymentActions'
 import { PaymentsTabs } from './PaymentsTabs'
-import { PaymentMethodText, PaymentStatusBadge } from './status'
+import { PaymentMethodText, PaymentStatus, PaymentStatusBadge } from './status'
+import { voidDetail } from './void-detail'
 import { VoidPaymentDialog } from './VoidPaymentDialog'
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Guayaquil' })
@@ -190,7 +191,7 @@ function DayPayments({ payments, onVoid }: { payments: Payment[]; onVoid: (payme
                 </TableCell>
                 <TableCell className={cn('font-medium', p.estado === 'anulado' && 'line-through')}>{formatMoney(p.monto)}</TableCell>
                 <TableCell>
-                  <PaymentStatusBadge estado={p.estado} />
+                  <PaymentStatus payment={p} />
                 </TableCell>
                 <TableCell className="py-1">{acciones(p)}</TableCell>
               </TableRow>
@@ -212,6 +213,7 @@ function DayPayments({ payments, onVoid }: { payments: Payment[]; onVoid: (payme
               <p className="text-muted-foreground">
                 {p.service.nombre} · {formatMoney(p.monto)} · {p.metodo_pago === 'efectivo' ? 'Efectivo' : `Transferencia, ref. ${p.referencia}`}
               </p>
+              {voidDetail(p) && <p className="text-destructive">{voidDetail(p)}</p>}
             </div>
             {acciones(p)}
           </li>

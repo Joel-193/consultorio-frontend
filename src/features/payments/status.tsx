@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import {
   ESTADO_PAGO_CONSULTA_LABELS,
@@ -7,6 +8,7 @@ import {
   type EstadoPagoConsulta,
   type Payment,
 } from '@/types/payment'
+import { voidDetail } from './void-detail'
 
 const ESTADO_CLASS: Record<EstadoPago | EstadoPagoConsulta, string> = {
   pagado: 'border-success/30 bg-success/10 text-success',
@@ -21,6 +23,22 @@ export function PaymentStatusBadge({ estado, className }: { estado: EstadoPago; 
     <Badge variant="outline" className={cn(ESTADO_CLASS[estado], className)}>
       {ESTADO_PAGO_LABELS[estado]}
     </Badge>
+  )
+}
+
+/** Estado de un pago; si está anulado, el motivo aparece al pasar el mouse o al enfocarlo con el teclado. */
+export function PaymentStatus({ payment }: { payment: Payment }) {
+  const detail = voidDetail(payment)
+  if (!detail) return <PaymentStatusBadge estado={payment.estado} />
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="cursor-help rounded-md" aria-label={detail}>
+          <PaymentStatusBadge estado={payment.estado} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs text-left">{detail}</TooltipContent>
+    </Tooltip>
   )
 }
 

@@ -77,3 +77,18 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
   registrarlo en su log de sesión y, en producción, poner `PASSWORD_STRICT=true` (igual que `VITE_PASSWORD_STRICT`).
 - Commit relacionado: backend `2b056d2` (rama `feature/usuarios`, sin integrar a `main`). Lo usa el frontend en la
   misma rama.
+
+## 2026-11-11 - `PaymentSeeder`: pagos de prueba ligados a las citas atendidas
+**Estado:** Pendiente
+
+- Qué cambió (hecho desde el frontend en `../backend`, sin commit): nuevo `database/seeders/PaymentSeeder.php`, que
+  `DatabaseSeeder` llama después de `AppointmentSeeder`, que ya no crea pagos. Cobra cada cita atendida con consulta
+  (DIU para «Procedimiento menor»), a veces suma ecografía o Papanicolaou, anula errores con motivo real y los vuelve a
+  cobrar, deja transferencias pendientes solo de los últimos 3 días y crea cobros de hoy para el cierre de caja. Se
+  puede repetir sin duplicar, y si la tabla estaba vacía numera los recibos en orden cronológico. Tests en
+  `DatabaseSeederTest` (574 pasan).
+- Endpoints o datos afectados: ninguno del contrato; solo datos de desarrollo. En la BD `tesis` se vació `payments` y se
+  corrió `PaymentSeeder` (60 pagos).
+- Qué debe hacer el backend: revisar y hacer commit de `PaymentSeeder.php`, `AppointmentSeeder.php`,
+  `DatabaseSeeder.php` y `tests/Feature/DatabaseSeederTest.php`.
+- Commit relacionado: ninguno (backend sin commit).

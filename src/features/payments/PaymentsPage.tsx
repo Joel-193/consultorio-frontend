@@ -21,7 +21,8 @@ import { PAYMENT_FILTERS, PAYMENT_SORTABLE, usePayments } from './api'
 import { PaymentActions } from './PaymentActions'
 import { PaymentSheet, type PaymentDefaults } from './PaymentSheet'
 import { PaymentsTabs } from './PaymentsTabs'
-import { PaymentMethodText, PaymentStatusBadge } from './status'
+import { PaymentMethodText, PaymentStatus, PaymentStatusBadge } from './status'
+import { voidDetail } from './void-detail'
 import { VoidPaymentDialog } from './VoidPaymentDialog'
 
 const col = columnHelper<Payment>()
@@ -77,7 +78,7 @@ const columns = col.columns([
   col.accessor('estado', {
     header: 'Estado',
     enableSorting: false,
-    cell: (info) => <PaymentStatusBadge estado={info.getValue()} />,
+    cell: ({ row }) => <PaymentStatus payment={row.original} />,
   }),
   col.accessor((p) => p.registrado_por.nombre, {
     id: 'registrado_por',
@@ -275,6 +276,7 @@ export function PaymentsPage() {
               {formatDateTime(p.fecha_pago)} · {METODO_PAGO_LABELS[p.metodo_pago]}
               {p.referencia ? ` · Ref. ${p.referencia}` : ''}
             </p>
+            {voidDetail(p) && <p className="text-sm text-destructive">{voidDetail(p)}</p>}
           </div>
         )}
       />

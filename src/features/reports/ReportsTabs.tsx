@@ -1,18 +1,23 @@
-import { ChartColumnIcon, LayoutDashboardIcon } from 'lucide-react'
+import { CalendarRangeIcon, ChartColumnIcon, LayoutDashboardIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { can } from '@/auth/permissions'
 import { cn } from '@/lib/utils'
 
 const TABS = [
   { to: '/reports', label: 'Resumen', icon: LayoutDashboardIcon },
   { to: '/reports/income', label: 'Ingresos', icon: ChartColumnIcon },
+  { to: '/reports/availability', label: 'Disponibilidad', icon: CalendarRangeIcon },
 ]
 
-/** Selector "Resumen | Ingresos". */
+/** Selector "Resumen | Ingresos | Disponibilidad" (la última, solo admin y médico). */
 export function ReportsTabs() {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  const tabs = TABS.filter((tab) => tab.to !== '/reports/availability' || can.viewAvailability(user?.rol))
   return (
-    <nav aria-label="Vista de reportes" className="inline-flex rounded-lg bg-muted p-1 text-muted-foreground">
-      {TABS.map(({ to, label, icon: Icon }) => {
+    <nav aria-label="Vista de reportes" className="inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground">
+      {tabs.map(({ to, label, icon: Icon }) => {
         const active = pathname === to
         return (
           <Link
@@ -20,7 +25,7 @@ export function ReportsTabs() {
             to={to}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
               active ? 'bg-background text-foreground shadow-sm' : 'hover:text-foreground',
             )}
           >

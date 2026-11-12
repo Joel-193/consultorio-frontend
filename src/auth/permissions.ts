@@ -20,6 +20,8 @@ export const can = {
   managePayments: (rol: Rol | undefined) => rol === 'secretaria',
   /** Cerrar la caja del día (guardar la foto de sus totales). */
   closeCash: (rol: Rol | undefined) => rol === 'secretaria',
+  /** Reporte de disponibilidad de la agenda (ausencias y cierres). */
+  viewAvailability: (rol: Rol | undefined) => rol === 'admin' || rol === 'medico',
   /** Ver historia clínica y consultas (secretaria y admin: 403). */
   viewClinical: (rol: Rol | undefined) => rol === 'medico',
   /** Editar la historia y registrar consultas: médico y paciente activo (eliminado = solo lectura). */

@@ -15,6 +15,7 @@ import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientF
 import { PatientsPage } from '@/features/patients/PatientsPage'
 import { CashClosingPage } from '@/features/payments/CashClosingPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
+import { AvailabilityReportPage } from '@/features/reports/AvailabilityReportPage'
 import { DashboardPage } from '@/features/reports/DashboardPage'
 import { IncomeReportPage } from '@/features/reports/IncomeReportPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
@@ -84,6 +85,9 @@ export function App() {
           {/* Reportes: cualquier rol (solo totales) */}
           <Route path="/reports" element={<DashboardPage />} />
           <Route path="/reports/income" element={<IncomeReportPage />} />
+          <Route element={<RequireAuth roles={['admin', 'medico']} />}>
+            <Route path="/reports/availability" element={<AvailabilityReportPage />} />
+          </Route>
 
           {/* Todos los roles ven; admin y médico gestionan (los botones se ocultan a la secretaria). */}
           <Route element={<RequireAuth roles={navItem('/schedule/hours').roles} />}>

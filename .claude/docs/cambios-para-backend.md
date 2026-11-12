@@ -116,3 +116,15 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
   envía según el interruptor «Ocultar días sin movimientos».
 - Commit relacionado: frontend `01baae7`, `8b93305` y el de la tabla del reporte; backend `bb918cc` y `9b04334`.
 
+
+## 2026-11-12 - Disponibilidad de la agenda (rangos de PostgreSQL) y `citas_afectadas` en los bloqueos
+**Estado:** Aplicado (2026-11-12, commit backend `c9f6f23`)
+
+- Qué cambió (hecho desde el frontend en `../backend`, con autorización del usuario): funciones `fn_horas`,
+  `fn_disponibilidad_por_dia` y `fn_horas_de_bloqueo` (multirangos), trigger `trg_bloqueo_citas_afectadas` con la
+  columna `schedule_blocks.citas_afectadas`, `GET /reports/availability` y su PDF (admin y médico), más historial en
+  `AbsenceSeeder`. Tests en `AvailabilityReportTest`; 606 pasan.
+- Endpoints o datos afectados: nuevos `GET /reports/availability` y `/reports/availability/pdf`; ninguno existente cambia.
+- Qué debe hacer el backend: nada; ya tiene commit. Si cambia la regla de citas afectadas en `AgendaService`, mantener
+  igual el trigger (programadas dentro del rango y de las horas del bloqueo).
+- Commit relacionado: backend `c9f6f23`; frontend «Agrega la disponibilidad de la agenda y el resumen del admin».

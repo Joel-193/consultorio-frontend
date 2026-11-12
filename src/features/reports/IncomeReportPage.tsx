@@ -7,60 +7,38 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { nowInZone } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { openPdf } from '@/lib/open-pdf'
 import { cn } from '@/lib/utils'
-import type { IncomeReport, IncomeRow, PeriodoReporte } from '@/types/report'
-import { useIncomeReport, type IncomeReportParams } from './api'
+import type { IncomeReport, IncomeRow } from '@/types/report'
+import { useIncomeReport } from './api'
 import { IncomeBars } from './IncomeBars'
+import { ReportPeriodFields } from './ReportPeriod'
+import { useReportPeriod } from './report-period'
 import { ReportsTabs } from './ReportsTabs'
 import { StatTile } from './StatTile'
 
-const MESES = Array.from({ length: 12 }, (_, i) => format(new Date(2026, i, 1), 'MMMM', { locale: es }))
-/** Años que se pueden elegir: el actual y los cuatro anteriores. */
-const AÑOS_ATRAS = 4
-
-/** Lee el período de la URL y lo corrige si no es válido o aún no empieza (por defecto: el mes actual). */
-function useReportParams(): [IncomeReportParams, (next: IncomeReportParams) => void, boolean, (hide: boolean) => void] {
-  const [params, setParams] = useSearchParams()
+/** `/reports/income` — reporte de ingresos del mes (por día) o del año (por mes), con PDF. */
+export function IncomeReportPage() {
+  const [params, setParams] = useReportPeriod()
+  const [search, setSearch] = useSearchParams()
   /** Por defecto se ocultan los períodos sin movimientos; `todos=1` los muestra. */
-  const hideEmpty = params.get('todos') !== '1'
-  const [anioHoy, mesHoy] = nowInZone().date.split('-').map(Number)
-  const period: PeriodoReporte = params.get('period') === 'year' ? 'year' : 'month'
-  const yearParam = Number(params.get('year'))
-  const year = yearParam >= anioHoy - AÑOS_ATRAS && yearParam <= anioHoy ? yearParam : anioHoy
-  const monthParam = Number(params.get('month'))
-  const maxMonth = year === anioHoy ? mesHoy : 12
-  const month = monthParam >= 1 && monthParam <= maxMonth ? monthParam : year === anioHoy ? mesHoy : 12
-
-  const current: IncomeReportParams = period === 'year' ? { period, year } : { period, year, month }
-  const write = (next: IncomeReportParams, hide: boolean) =>
-    setParams(
-      {
-        ...(next.period === 'year' ? { period: 'year', year: String(next.year) } : { period: 'month', year: String(next.year), month: String(next.month) }),
-        ...(hide ? {} : { todos: '1' }),
+  const hideEmpty = search.get('todos') !== '1'
+  const setHideEmpty = (hide: boolean) =>
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (hide) next.delete('todos')
+        else next.set('todos', '1')
+        return next
       },
       { replace: true },
     )
-
-  return [current, (next) => write(next, hideEmpty), hideEmpty, (hide) => write(current, hide)]
-}
-
-/** `/reports/income` — reporte de ingresos del mes (por día) o del año (por mes), con PDF. */
-export function IncomeReportPage() {
-  const [params, setParams, hideEmpty, setHideEmpty] = useReportParams()
   const query = useIncomeReport(params)
   const data = query.data
-  const [anioHoy, mesHoy] = nowInZone().date.split('-').map(Number)
-  const años = Array.from({ length: AÑOS_ATRAS + 1 }, (_, i) => anioHoy - i)
-
-  const cambiarAño = (year: number) =>
-    setParams(params.period === 'year' ? { period: 'year', year } : { period: 'month', year, month: Math.min(params.month ?? 12, year === anioHoy ? mesHoy : 12) })
 
   return (
     <>
@@ -71,55 +49,7 @@ export function IncomeReportPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="reporte-periodo">Período</Label>
-          <Select
-            value={params.period}
-            onValueChange={(value) =>
-              setParams(value === 'year' ? { period: 'year', year: params.year } : { period: 'month', year: params.year, month: params.year === anioHoy ? mesHoy : 12 })
-            }
-          >
-            <SelectTrigger id="reporte-periodo" className="w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="month">Mensual</SelectItem>
-              <SelectItem value="year">Anual</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {params.period === 'month' && (
-          <div className="space-y-1.5">
-            <Label htmlFor="reporte-mes">Mes</Label>
-            <Select value={String(params.month)} onValueChange={(value) => setParams({ ...params, month: Number(value) })}>
-              <SelectTrigger id="reporte-mes" className="w-36 capitalize">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MESES.map((nombre, i) => (
-                  <SelectItem key={nombre} value={String(i + 1)} disabled={params.year === anioHoy && i + 1 > mesHoy} className="capitalize">
-                    {nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-        <div className="space-y-1.5">
-          <Label htmlFor="reporte-anio">Año</Label>
-          <Select value={String(params.year)} onValueChange={(value) => cambiarAño(Number(value))}>
-            <SelectTrigger id="reporte-anio" className="w-24">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {años.map((año) => (
-                <SelectItem key={año} value={String(año)}>
-                  {año}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <ReportPeriodFields value={params} onChange={setParams} />
         <div className="flex h-8 items-center gap-2 sm:ml-auto">
           <Switch id="ocultar-vacios" checked={hideEmpty} onCheckedChange={setHideEmpty} />
           <Label htmlFor="ocultar-vacios" className="font-normal">

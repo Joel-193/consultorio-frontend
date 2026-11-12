@@ -21,13 +21,27 @@ const compacto = new Intl.NumberFormat('es-EC', { style: 'currency', currency: '
  * Barras del total cobrado por período: una sola serie (el título la nombra, sin leyenda), cuadrícula tenue
  * y tooltip con el monto exacto. La tabla de abajo tiene los mismos datos para quien no ve el gráfico.
  */
-export function IncomeBars({ data, className, label }: { data: IncomePoint[]; className?: string; label: string }) {
+export function IncomeBars({
+  data,
+  className,
+  label,
+  valueLabel = 'Total cobrado',
+  format = formatMoney,
+}: {
+  data: IncomePoint[]
+  className?: string
+  label: string
+  /** Nombre del valor en el tooltip (por defecto, dinero cobrado). */
+  valueLabel?: string
+  format?: (value: number) => string
+}) {
+  const esDinero = format === formatMoney
   return (
     <ChartContainer config={config} className={cn('aspect-auto h-56 w-full', className)} role="img" aria-label={label}>
       <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} barCategoryGap={2}>
         <CartesianGrid vertical={false} strokeOpacity={0.5} />
         <XAxis dataKey="etiqueta" tickLine={false} axisLine={false} tickMargin={6} interval="preserveStartEnd" minTickGap={8} />
-        <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => compacto.format(v)} />
+        <YAxis tickLine={false} axisLine={false} width={esDinero ? 56 : 32} allowDecimals={esDinero} tickFormatter={(v: number) => (esDinero ? compacto.format(v) : String(v))} />
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
           content={
@@ -35,8 +49,8 @@ export function IncomeBars({ data, className, label }: { data: IncomePoint[]; cl
               labelFormatter={(_, payload) => (payload?.[0]?.payload as IncomePoint | undefined)?.detalle}
               formatter={(value) => (
                 <span className="flex w-full justify-between gap-4">
-                  <span className="text-muted-foreground">Total cobrado</span>
-                  <span className="font-medium tabular-nums">{formatMoney(Number(value))}</span>
+                  <span className="text-muted-foreground">{valueLabel}</span>
+                  <span className="font-medium tabular-nums">{format(Number(value))}</span>
                 </span>
               )}
             />

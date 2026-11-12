@@ -97,6 +97,15 @@ export function useVoidPayment() {
   })
 }
 
+/** `POST /cash-closing`: guarda la foto del cierre del día (solo secretaria). Responde el cierre actualizado. */
+export function useCloseCash() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (date: string) => api.post<Resource<CashClosing>>('/cash-closing', { date }).then((r) => r.data),
+    onSuccess: (closing) => queryClient.setQueryData(paymentKeys.cashClosing(closing.fecha), closing),
+  })
+}
+
 /**
  * Últimas citas atendidas del paciente, para vincular el cobro a su consulta (`appointment_id`).
  * La secretaria no ve las consultas: el backend hace el vínculo.

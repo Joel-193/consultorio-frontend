@@ -1,23 +1,7 @@
-import { toast } from 'sonner'
-import { api, ApiError } from '@/lib/api'
+import { openPdf } from '@/lib/open-pdf'
 
-/**
- * Abre el recibo PDF en una pestaña nueva. Se pide con el token (`fetch` → `blob`), porque un enlace directo
- * no lleva el `Authorization`. La pestaña se abre antes de la petición para que el navegador no la bloquee.
- */
-export async function openReceipt(paymentId: number) {
-  const tab = window.open('', '_blank')
-  try {
-    const pdf = await api.blob(`/payments/${paymentId}/receipt`)
-    const url = URL.createObjectURL(pdf)
-    if (tab) tab.location.href = url
-    else window.location.assign(url)
-    // La pestaña ya cargó el PDF; se libera la memoria después.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  } catch (error) {
-    tab?.close()
-    if (!(error instanceof ApiError && error.status === 401)) {
-      toast.error(error instanceof ApiError ? error.message : 'No se pudo abrir el recibo.')
-    }
-  }
-}
+/** Recibo PDF del pago en una pestaña nueva. */
+export const openReceipt = (paymentId: number) => openPdf(`/payments/${paymentId}/receipt`, undefined, 'No se pudo abrir el recibo.')
+
+/** Cierre de caja del día en PDF (totales, pagos y firmas). */
+export const openCashClosingPdf = (date: string) => openPdf('/cash-closing/pdf', { date }, 'No se pudo abrir el cierre de caja.')

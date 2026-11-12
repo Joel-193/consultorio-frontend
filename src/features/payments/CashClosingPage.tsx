@@ -1,6 +1,21 @@
-import { BanknoteIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, LandmarkIcon, ReceiptIcon, RotateCwIcon } from 'lucide-react'
+import {
+  BanknoteIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  FileDownIcon,
+  LandmarkIcon,
+  LockIcon,
+  ReceiptIcon,
+  RotateCwIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { useAuth } from '@/auth/useAuth'
+import { can } from '@/auth/permissions'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState, ErrorState } from '@/components/ListStates'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -9,13 +24,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { addDaysApi, formatDateLong, nowInZone } from '@/lib/dates'
+import { addDaysApi, formatDate, formatDateLong, nowInZone } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import type { CashSummary, Payment } from '@/types/payment'
-import { useCashClosing } from './api'
+import type { CashClosing, CashSummary, Payment } from '@/types/payment'
+import { useCashClosing, useCloseCash } from './api'
 import { PaymentActions } from './PaymentActions'
 import { PaymentsTabs } from './PaymentsTabs'
+import { openCashClosingPdf } from './receipt'
 import { PaymentMethodText, PaymentStatus, PaymentStatusBadge } from './status'
 import { voidDetail } from './void-detail'
 import { VoidPaymentDialog } from './VoidPaymentDialog'
@@ -138,10 +154,7 @@ export function CashClosingPage() {
             <SummaryCard title="Anulados" summary={data.anulados} icon={ReceiptIcon} hint="no suman" className="text-muted-foreground" />
           </div>
 
-          <div className="my-4 flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-muted px-4 py-3">
-            <span className="text-sm font-medium">Total cobrado (efectivo + transferencias confirmadas)</span>
-            <span className="text-2xl font-semibold tabular-nums">{formatMoney(data.total_cobrado)}</span>
-          </div>
+          <ClosingBar data={data} />
 
           {data.pagos.length === 0 ? (
             <EmptyState icon={ReceiptIcon} title="Sin pagos este día" description="No se registró ningún cobro en esta fecha." />
@@ -153,6 +166,76 @@ export function CashClosingPage() {
 
       <VoidPaymentDialog payment={voiding} onClose={() => setVoiding(null)} />
     </>
+  )
+}
+
+/**
+ * Total cobrado con las acciones del cierre: imprimir el PDF (con firmas) y, la secretaria, cerrar la caja
+ * (guarda la foto de los totales). Si el día cambió después del cierre, avisa que hay que volver a cerrar.
+ */
+function ClosingBar({ data }: { data: CashClosing }) {
+  const { user } = useAuth()
+  const closeCash = useCloseCash()
+  const [confirming, setConfirming] = useState(false)
+  const cierre = data.cierre
+  const fecha = formatDate(data.fecha)
+
+  const close = () =>
+    closeCash.mutate(data.fecha, {
+      onSuccess: () => {
+        setConfirming(false)
+        toast.success(`Caja del ${fecha} cerrada.`)
+      },
+    })
+
+  return (
+    <div className="my-4 space-y-2 rounded-lg bg-muted px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className="text-sm font-medium">Total cobrado (efectivo + transferencias confirmadas)</span>
+          <span className="text-2xl font-semibold tabular-nums">{formatMoney(data.total_cobrado)}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void openCashClosingPdf(data.fecha)}>
+            <FileDownIcon />
+            Imprimir cierre
+          </Button>
+          {can.closeCash(user?.rol) && (
+            <Button variant={cierre && !cierre.desactualizado ? 'outline' : 'default'} onClick={() => setConfirming(true)}>
+              <LockIcon />
+              {cierre ? 'Volver a cerrar' : 'Cerrar caja'}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {cierre ? (
+        <p className={cn('flex items-start gap-1.5 text-sm', cierre.desactualizado ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+          {cierre.desactualizado ? <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> : <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />}
+          <span>
+            Caja cerrada por {cierre.cerrado_por.nombre} a las {hora(cierre.cerrado_en)} con {formatMoney(cierre.total_cobrado)}.
+            {cierre.desactualizado && ' Hubo movimientos después del cierre: vuelva a cerrar la caja.'}
+          </span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">La caja de este día aún no se ha cerrado.</p>
+      )}
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={cierre ? `¿Volver a cerrar la caja del ${fecha}?` : `¿Cerrar la caja del ${fecha}?`}
+        description={
+          <p>
+            Se guardará el total cobrado de {formatMoney(data.total_cobrado)} ({formatMoney(data.efectivo.total)} en efectivo) con su nombre y la hora.
+            {cierre && ' Reemplaza el cierre anterior.'} Después puede imprimir el cierre para entregar el efectivo.
+          </p>
+        }
+        confirmLabel={cierre ? 'Volver a cerrar' : 'Cerrar caja'}
+        pending={closeCash.isPending}
+        onConfirm={close}
+      />
+    </div>
   )
 }
 

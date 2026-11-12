@@ -93,4 +93,16 @@ export interface CashClosing {
   anulados: CashSummary
   total_cobrado: number
   pagos: Payment[]
+  /** Foto guardada al cerrar la caja (`POST /cash-closing`), o `null` si el día no se ha cerrado. */
+  cierre: CashClosingSnapshot | null
+}
+
+export interface CashClosingSnapshot {
+  cerrado_por: UserRef
+  /** ISO 8601 */
+  cerrado_en: string
+  total_cobrado: number
+  efectivo_total: number
+  /** El día cambió después del cierre (pago registrado, confirmado o anulado): hay que volver a cerrar. */
+  desactualizado: boolean
 }

@@ -1,6 +1,7 @@
 import {
   CalendarDaysIcon,
   CalendarOffIcon,
+  ChartColumnIcon,
   ClockIcon,
   HouseIcon,
   ReceiptIcon,
@@ -39,6 +40,13 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Consulte los pagos, los recibos y el cierre de caja.',
     icon: ReceiptIcon,
     roles: ['admin', 'secretaria'],
+  },
+  {
+    to: '/reports',
+    label: 'Reportes',
+    description: 'Resumen del consultorio e ingresos por mes o por año.',
+    icon: ChartColumnIcon,
+    roles: TODOS,
   },
   { to: '/schedule/hours', label: 'Horario de atención', description: 'Defina los turnos de cada día.', icon: ClockIcon, roles: TODOS },
   {

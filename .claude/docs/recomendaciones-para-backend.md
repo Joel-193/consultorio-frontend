@@ -456,3 +456,32 @@ por cobradas, y el recibo no puede presentarse como factura (requiere autorizaci
 Roles: secretaria registra, confirma y anula; admin solo lee; médico solo ve `estado_pago` en la consulta.
 Migración nueva (`metodo_pago`, `referencia`, `banco`, `numero_recibo`, confirmación y anulación) con CHECK en BD,
 tests de estados, roles, numeración, anulación y cierre de caja; `API.md`, `TITULACION.md` y Bruno actualizados.
+
+## 2026-11-11 - PDF del cierre de caja, reportes de ingresos y objetos de BD para el dashboard
+**Estado:** Aplicado (2026-11-11, opción A; backend sin commit, ver la entrada del mismo día en cambios-para-backend)
+**Detectado en:** módulo Pagos (cierre de caja), planificación de Reportes + Dashboard
+
+### Problema
+- El cierre de caja solo se ve en pantalla: no hay un PDF para imprimir el arqueo del día y firmarlo al entregar el efectivo.
+- No hay resumen de ingresos por mes o año (RF24): hoy solo se pueden filtrar pagos por fechas en el listado.
+- Para la tesis se necesitan procedimientos almacenados, funciones y triggers que el profesor de base de datos pueda
+  evaluar, y deben resolver algo real, no estar puestos solo para cumplir.
+- Hoy el médico no ve los pagos, pero en un consultorio es el dueño y quien más necesita los reportes de ingresos.
+
+### Opciones
+- A (recomendada): 1) `GET /cash-closing/pdf?date=` con dompdf (totales, pagos del día, anulados con motivo, firmas
+  «Entrega: secretaria» y «Recibe»), con un ícono de descarga junto al total en el frontend. 2) En Reportes, el
+  «Reporte de ingresos» por mes (una fila por día) y por año (una fila por mes), con totales por forma de pago y por
+  servicio y un PDF resumido, sin listar todos los pagos. 3) Objetos en PostgreSQL creados por migraciones y probados
+  con Pest: `fn_ingresos_por_periodo(desde, hasta, agrupacion)`, `fn_resumen_dashboard(fecha)` y
+  `fn_citas_por_estado(desde, hasta)` (`RETURNS TABLE`), el trigger `trg_pagos_inmutables` (sin DELETE ni cambios de
+  monto o número de recibo) y, opcional, el procedimiento `sp_cerrar_caja(fecha, usuario)`, que guarda una foto del
+  cierre en `cierres_caja`. Ventaja: cada objeto tiene un uso real; las reglas de negocio siguen en el backend.
+- B: hacer todo con consultas en Laravel. Más simple, pero no cubre el requisito de BD de la tesis.
+- C: pasar a procedimientos lo que ya existe (agenda, validación de pagos). Descartada: duplica lógica ya probada.
+
+### Al implementarlo
+- Decidir quién ve los reportes de ingresos (propuesta: admin y médico; son totales de dinero, sin datos clínicos).
+- La tabla del cierre del día sigue sin paginar (5–20 filas por día); el detalle de un mes se ve en el listado de Pagos.
+- Llamar a las funciones desde Laravel (`DB::select`), con permisos y validación de fechas en el backend.
+- Tests Pest, `API.md`, Bruno y TITULACION.md (división: reglas en el backend; agregaciones e integridad en la BD).

@@ -84,11 +84,33 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 - Qué cambió (hecho desde el frontend en `../backend`, sin commit): nuevo `database/seeders/PaymentSeeder.php`, que
   `DatabaseSeeder` llama después de `AppointmentSeeder`, que ya no crea pagos. Cobra cada cita atendida con consulta
   (DIU para «Procedimiento menor»), a veces suma ecografía o Papanicolaou, anula errores con motivo real y los vuelve a
-  cobrar, deja transferencias pendientes solo de los últimos 3 días y crea cobros de hoy para el cierre de caja. Se
+  cobrar, deja transferencias pendientes solo de los últimos 3 días (siempre al menos una) y crea cobros sin cita (Papanicolaou,
+  ecografías) en cada día laborable de la última semana, dentro de los turnos y, hoy, solo antes de la hora actual. Se
   puede repetir sin duplicar, y si la tabla estaba vacía numera los recibos en orden cronológico. Tests en
   `DatabaseSeederTest` (574 pasan).
 - Endpoints o datos afectados: ninguno del contrato; solo datos de desarrollo. En la BD `tesis` se vació `payments` y se
-  corrió `PaymentSeeder` (60 pagos).
+  corrió `PaymentSeeder` (72 pagos).
 - Qué debe hacer el backend: revisar y hacer commit de `PaymentSeeder.php`, `AppointmentSeeder.php`,
   `DatabaseSeeder.php` y `tests/Feature/DatabaseSeederTest.php`.
 - Commit relacionado: ninguno (backend sin commit).
+
+## 2026-11-11 - Reportes, dashboard, cierre de caja con foto y PDF, y objetos de PostgreSQL
+**Estado:** Pendiente
+
+- Qué cambió (hecho desde el frontend en `../backend`, sin commit), según la opción A de la recomendación del mismo día:
+  - Migraciones `create_cash_closings_table` y `create_report_functions_and_payments_trigger`: funciones
+    `fn_ingresos_por_periodo`, `fn_citas_por_estado` y `fn_resumen_dashboard`, trigger `trg_pagos_inmutables` y
+    procedimiento `sp_cerrar_caja(fecha, usuario, cerrado_en)`. La tabla de la foto se llama `cash_closings` (tablas en
+    inglés, como el resto), no `cierres_caja`. Laravel los llama desde `App\Services\ReportFunctions`.
+  - `CashClosingController` (`show`, `store`, `pdf`), `ReportController`, `DashboardController`, `CashClosing` + factory,
+    `CloseCashRequest`, `PaymentsReportRequest`, `PaymentPolicy::closeCash` y las vistas `reports/*.blade.php`.
+  - `PaymentSeeder::renumberReceipts` desactiva el trigger solo mientras renumera los recibos de prueba.
+  - Tests: `CashClosingTest` (ampliado), `ReportControllerTest`, `DashboardControllerTest` y `DatabaseObjectsTest`;
+    599 pasan. `API.md`, Bruno (`Payments/Cerrar caja`, `Payments/Cierre de caja PDF`, carpeta `Reports`) y `TITULACION.md`.
+- Endpoints o datos afectados: `GET /cash-closing` agrega `cierre`; nuevos `POST /cash-closing`, `GET /cash-closing/pdf`,
+  `GET /reports/payments`, `GET /reports/payments/pdf` y `GET /dashboard`. En la BD `tesis` se migró y se cerró la caja del
+  10/11/2026 como prueba.
+- Supuesto: el reporte de ingresos y el dashboard los ven los tres roles (solo totales); cerrar caja solo la secretaria.
+- Qué debe hacer el backend: revisar y hacer commit (puede ir junto con el `PaymentSeeder` de la entrada anterior).
+- Commit relacionado: frontend «Agrega reportes de ingresos, dashboard y cierre de caja con PDF» (backend sin commit).
+

@@ -458,7 +458,7 @@ Migración nueva (`metodo_pago`, `referencia`, `banco`, `numero_recibo`, confirm
 tests de estados, roles, numeración, anulación y cierre de caja; `API.md`, `TITULACION.md` y Bruno actualizados.
 
 ## 2026-11-11 - PDF del cierre de caja, reportes de ingresos y objetos de BD para el dashboard
-**Estado:** Aplicado (2026-11-11, opción A; backend sin commit, ver la entrada del mismo día en cambios-para-backend)
+**Estado:** Aplicado (2026-11-11, opción A; commits backend `9b04334`, frontend `01baae7` y `8b93305`)
 **Detectado en:** módulo Pagos (cierre de caja), planificación de Reportes + Dashboard
 
 ### Problema

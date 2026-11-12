@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { nowInZone } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
@@ -25,8 +26,10 @@ const MESES = Array.from({ length: 12 }, (_, i) => format(new Date(2026, i, 1), 
 const AÑOS_ATRAS = 4
 
 /** Lee el período de la URL y lo corrige si no es válido o aún no empieza (por defecto: el mes actual). */
-function useReportParams(): [IncomeReportParams, (next: IncomeReportParams) => void] {
+function useReportParams(): [IncomeReportParams, (next: IncomeReportParams) => void, boolean, (hide: boolean) => void] {
   const [params, setParams] = useSearchParams()
+  /** Por defecto se ocultan los períodos sin movimientos; `todos=1` los muestra. */
+  const hideEmpty = params.get('todos') !== '1'
   const [anioHoy, mesHoy] = nowInZone().date.split('-').map(Number)
   const period: PeriodoReporte = params.get('period') === 'year' ? 'year' : 'month'
   const yearParam = Number(params.get('year'))
@@ -35,18 +38,22 @@ function useReportParams(): [IncomeReportParams, (next: IncomeReportParams) => v
   const maxMonth = year === anioHoy ? mesHoy : 12
   const month = monthParam >= 1 && monthParam <= maxMonth ? monthParam : year === anioHoy ? mesHoy : 12
 
-  const set = (next: IncomeReportParams) =>
+  const current: IncomeReportParams = period === 'year' ? { period, year } : { period, year, month }
+  const write = (next: IncomeReportParams, hide: boolean) =>
     setParams(
-      next.period === 'year' ? { period: 'year', year: String(next.year) } : { period: 'month', year: String(next.year), month: String(next.month) },
+      {
+        ...(next.period === 'year' ? { period: 'year', year: String(next.year) } : { period: 'month', year: String(next.year), month: String(next.month) }),
+        ...(hide ? {} : { todos: '1' }),
+      },
       { replace: true },
     )
 
-  return [period === 'year' ? { period, year } : { period, year, month }, set]
+  return [current, (next) => write(next, hideEmpty), hideEmpty, (hide) => write(current, hide)]
 }
 
 /** `/reports/income` — reporte de ingresos del mes (por día) o del año (por mes), con PDF. */
 export function IncomeReportPage() {
-  const [params, setParams] = useReportParams()
+  const [params, setParams, hideEmpty, setHideEmpty] = useReportParams()
   const query = useIncomeReport(params)
   const data = query.data
   const [anioHoy, mesHoy] = nowInZone().date.split('-').map(Number)
@@ -113,11 +120,16 @@ export function IncomeReportPage() {
             </SelectContent>
           </Select>
         </div>
+        <div className="flex h-8 items-center gap-2 sm:ml-auto">
+          <Switch id="ocultar-vacios" checked={hideEmpty} onCheckedChange={setHideEmpty} />
+          <Label htmlFor="ocultar-vacios" className="font-normal">
+            Ocultar {params.period === 'month' ? 'días' : 'meses'} sin movimientos
+          </Label>
+        </div>
         <Button
           variant="outline"
-          className="ml-auto"
           disabled={!data}
-          onClick={() => void openPdf('/reports/payments/pdf', { ...params }, 'No se pudo abrir el reporte.')}
+          onClick={() => void openPdf('/reports/payments/pdf', { ...params, sin_vacios: hideEmpty ? 1 : undefined }, 'No se pudo abrir el reporte.')}
         >
           <FileDownIcon />
           Descargar PDF
@@ -136,18 +148,27 @@ export function IncomeReportPage() {
       ) : query.error && !data ? (
         <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />
       ) : data ? (
-        <ReportContent data={data} stale={query.isPlaceholderData} />
+        <ReportContent data={data} stale={query.isPlaceholderData} hideEmpty={hideEmpty} />
       ) : null}
     </>
   )
 }
 
-function ReportContent({ data, stale }: { data: IncomeReport; stale: boolean }) {
+/** Algo se cobró, quedó pendiente o se anuló: el período tiene movimientos (mismo criterio que el PDF). */
+const conMovimientos = (row: IncomeRow) =>
+  row.efectivo_cantidad + row.transferencias_cantidad + row.pendientes_cantidad + row.anulados_cantidad > 0
+
+/** Primera columna fija en el móvil (scroll horizontal); en PC caben todas y el encabezado queda fijo. */
+const COLUMNA_FIJA = 'max-md:sticky max-md:left-0 max-md:z-1 max-md:bg-background'
+
+function ReportContent({ data, stale, hideEmpty }: { data: IncomeReport; stale: boolean; hideEmpty: boolean }) {
   const porDia = data.agrupacion === 'dia'
   const t = data.totales
   const titulo = porDia ? format(parseISO(data.desde), "MMMM 'de' yyyy", { locale: es }) : `${data.anio}`
   const etiqueta = (row: IncomeRow) => (porDia ? format(parseISO(row.periodo), 'EEE dd/MM', { locale: es }) : format(parseISO(row.periodo), 'MMMM', { locale: es }))
   const sinMovimiento = t.total_cobrado === 0 && t.pendientes_cantidad === 0 && t.anulados_cantidad === 0
+  // El gráfico siempre muestra todos los períodos (es una línea de tiempo); el filtro es solo de la tabla.
+  const filas = hideEmpty ? data.filas.filter(conMovimientos) : data.filas
 
   return (
     <div className={cn('space-y-4 transition-opacity', stale && 'opacity-60')}>
@@ -186,11 +207,11 @@ function ReportContent({ data, stale }: { data: IncomeReport; stale: boolean }) 
           </Card>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            <div className="overflow-x-auto rounded-lg border xl:col-span-2">
-              <Table>
-                <TableHeader>
+            <div className="min-w-0 rounded-lg border xl:col-span-2">
+              <Table containerClassName="rounded-lg md:overflow-visible">
+                <TableHeader className="[&_th]:bg-background md:[&_th]:sticky md:[&_th]:top-23 md:[&_th]:z-10">
                   <TableRow>
-                    <TableHead>{porDia ? 'Día' : 'Mes'}</TableHead>
+                    <TableHead className={cn(COLUMNA_FIJA, 'z-2')}>{porDia ? 'Día' : 'Mes'}</TableHead>
                     <TableHead>Efectivo</TableHead>
                     <TableHead>Transferencias</TableHead>
                     <TableHead>Por confirmar</TableHead>
@@ -199,11 +220,18 @@ function ReportContent({ data, stale }: { data: IncomeReport; stale: boolean }) 
                   </TableRow>
                 </TableHeader>
                 <TableBody className="tabular-nums">
-                  {data.filas.map((row) => {
-                    const vacio = row.total_cobrado === 0 && row.pendientes_cantidad === 0 && row.anulados_cantidad === 0
+                  {filas.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-muted-foreground">
+                        No hubo movimientos en este período.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {filas.map((row) => {
+                    const vacio = !conMovimientos(row)
                     return (
                       <TableRow key={row.periodo} className={cn(vacio && 'text-muted-foreground')}>
-                        <TableCell className="capitalize">{etiqueta(row)}</TableCell>
+                        <TableCell className={cn(COLUMNA_FIJA, 'capitalize')}>{etiqueta(row)}</TableCell>
                         <TableCell>{formatMoney(row.efectivo_total)}</TableCell>
                         <TableCell>{formatMoney(row.transferencias_total)}</TableCell>
                         <TableCell>{formatMoney(row.pendientes_total)}</TableCell>
@@ -213,9 +241,9 @@ function ReportContent({ data, stale }: { data: IncomeReport; stale: boolean }) 
                     )
                   })}
                 </TableBody>
-                <TableFooter className="tabular-nums">
+                <TableFooter className="bg-muted tabular-nums">
                   <TableRow>
-                    <TableCell>Total</TableCell>
+                    <TableCell className={cn(COLUMNA_FIJA, 'max-md:bg-muted')}>Total</TableCell>
                     <TableCell>{formatMoney(t.efectivo_total)}</TableCell>
                     <TableCell>{formatMoney(t.transferencias_total)}</TableCell>
                     <TableCell>{formatMoney(t.pendientes_total)}</TableCell>

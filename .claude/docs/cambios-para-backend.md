@@ -79,7 +79,7 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
   misma rama.
 
 ## 2026-11-11 - `PaymentSeeder`: pagos de prueba ligados a las citas atendidas
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-11, commit backend `bb918cc`)
 
 - Qué cambió (hecho desde el frontend en `../backend`, sin commit): nuevo `database/seeders/PaymentSeeder.php`, que
   `DatabaseSeeder` llama después de `AppointmentSeeder`, que ya no crea pagos. Cobra cada cita atendida con consulta
@@ -95,7 +95,7 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
 - Commit relacionado: ninguno (backend sin commit).
 
 ## 2026-11-11 - Reportes, dashboard, cierre de caja con foto y PDF, y objetos de PostgreSQL
-**Estado:** Pendiente
+**Estado:** Aplicado (2026-11-11, commit backend `9b04334`)
 
 - Qué cambió (hecho desde el frontend en `../backend`, sin commit), según la opción A de la recomendación del mismo día:
   - Migraciones `create_cash_closings_table` y `create_report_functions_and_payments_trigger`: funciones
@@ -112,5 +112,7 @@ Formato y estados: ver "Coordinación con el backend" en `CLAUDE.md`.
   10/11/2026 como prueba.
 - Supuesto: el reporte de ingresos y el dashboard los ven los tres roles (solo totales); cerrar caja solo la secretaria.
 - Qué debe hacer el backend: revisar y hacer commit (puede ir junto con el `PaymentSeeder` de la entrada anterior).
-- Commit relacionado: frontend «Agrega reportes de ingresos, dashboard y cierre de caja con PDF» (backend sin commit).
+- Después: `GET /reports/payments/pdf` acepta `sin_vacios=1` (omite los días o meses sin movimientos); el frontend lo
+  envía según el interruptor «Ocultar días sin movimientos».
+- Commit relacionado: frontend `01baae7`, `8b93305` y el de la tabla del reporte; backend `bb918cc` y `9b04334`.
 

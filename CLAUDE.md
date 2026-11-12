@@ -16,32 +16,35 @@ Los archivos importados arriba son la fuente de verdad del proyecto (alcance, RF
 
 ### Al terminar una tarea
 
-1. Ejecuta `bun run lint` y `bun run build`, y corrige cualquier error.
-2. Revisa si la tarea afecta al backend y regístralo según la sección "Coordinación con el backend".
-3. Indica qué registraste. Si no hubo nada, escribe: `Coordinación: sin cambios`.
+1. Ejecuta `bun run lint` y `bun run build` (y los tests, si existen) y corrige cualquier error.
+2. Revisa si la tarea afecta al backend y regístralo según "Coordinación con el backend". Indica qué registraste; si no hubo nada, escribe: `Coordinación: sin cambios`.
+3. Haz los commits según "Commits".
+4. Si la tarea fue grande (un módulo, un flujo completo o varias tareas seguidas), envíame una notificación por Telegram con un resumen corto: qué se aplicó, qué tests pasaron, los commits, y las decisiones pendientes o supuestos que tomaste.
+   - Usa el mecanismo de Telegram que ya esté configurado en el proyecto o el entorno.
+   - Si no existe ninguno, no inventes uno: deja el resumen en el log de la sesión y dime que no pudiste notificar.
+   - Para cambios pequeños (un texto, un color, un typo) no notifiques.
 
-## Al cerrar una sesión
+### Al cerrar una sesión
 
-Cuando yo diga "termina la sesión", "cierra la sesión" o algo equivalente:
+Cuando yo diga "termina la sesión", "cierra la sesión" o algo equivalente (o cuando la tarea pida dejar la sesión documentada):
 
 1. Revisa si queda algo por registrar en los archivos de coordinación.
-2. Crea un log en `.claude/docs/sesiones/` con el nombre `AAAA-MM-DD.md`, usando la fecha de hoy.
-3. Si ya existe un archivo con esa fecha, usa `AAAA-MM-DD-v2.md`, `-v3`, etc.
-4. El log debe tener un máximo de 40 líneas, escritas en listas:
+2. Crea un log en `.claude/docs/sesiones/` con el nombre `AAAA-MM-DD.md`, usando la fecha de hoy. Si ya existe, usa `AAAA-MM-DD-v2.md`, `-v3`, etc.
+3. El log debe tener un máximo de 40 líneas, escritas en listas:
    - Qué se hizo (módulos, con hash de commit)
    - Decisiones tomadas y por qué
    - Pendiente / siguiente paso
-5. No hagas un commit solo para guardar el log:
-   - Si todo el trabajo ya tiene commit, deja el log sin commit: entrará en el siguiente commit (ver "Al hacer un commit").
-   - Si quedan otros cambios sin commit, avísame y espera mis instrucciones.
+4. Si quedan otros cambios sin commit, avísame y espera mis instrucciones.
 
-## Al hacer un commit
+### Commits
 
-Antes de cada commit, incluye también lo que haya pendiente en `.claude/docs/` (logs de sesiones nuevos o modificados y archivos de coordinación).
-
-1. Agrega los archivos del código y además `.claude/docs/` (por ejemplo `git add <archivos del código> .claude/docs/`).
-2. Antes de confirmar, revisa con `git status` que no quede ningún log ni archivo de coordinación sin commit.
-3. Si quedan archivos que no son del trabajo actual ni de `.claude/docs/`, avísame y espera mis instrucciones.
+- Cambio grande (componente nuevo, flujo completo): un commit propio con mensaje claro.
+- Cambios pequeños (un mensaje, un texto, un toast): agrúpalos en un solo commit cuando haya varios archivos modificados, no uno por cada cambio.
+- **Nunca hagas `git push`.** Los push los hago yo.
+- Incluye en cada commit el código y lo pendiente de `.claude/docs/` (logs de sesiones y archivos de coordinación), por ejemplo `git add <archivos del código> .claude/docs/`.
+- No hagas un commit solo para guardar logs o archivos de coordinación: si todo el trabajo ya tiene commit, déjalos sin commit y entrarán en el siguiente.
+- Antes de confirmar, revisa con `git status` que no quede ningún log ni archivo de coordinación sin commit. Si hay archivos que no son del trabajo actual ni de `.claude/docs/`, no los incluyas, avísame y espera mis instrucciones.
+- No hagas commit en `../backend`: ese repositorio es del backend. Déjalo modificado y avísame.
 
 ## Skills
 
@@ -138,10 +141,10 @@ No implementar pantallas contra endpoints que aún no existen en `API.md`.
 
 ### Archivos
 
-- Yo escribo en:
+- Yo escribo en (repo del frontend):
   - `.claude/docs/cambios-para-backend.md`: cambios ya hechos que afectan al backend.
-  - `.claude/docs/recomendaciones-para-backend.md`: problemas, sugerencias y decisiones pendientes.
-- Yo leo:
+  - `.claude/docs/recomendaciones-para-backend.md`: problemas, sugerencias, decisiones pendientes y datos que falten en el contrato (p. ej. un campo que necesite una pantalla o el enlace de una notificación).
+- Yo leo (repo del backend):
   - `../backend/.claude/docs/cambios-para-frontend.md`
   - `../backend/.claude/docs/recomendaciones-para-frontend.md`
 
@@ -150,7 +153,7 @@ No implementar pantallas contra endpoints que aún no existen en `API.md`.
 No esperes a que yo te lo pida. Antes de dar por terminada una tarea, revisa si afecta al backend:
 
 - Si hiciste un cambio que afecta al backend, regístralo en `cambios-para-backend.md`.
-- Si detectaste un problema o una mejora para el backend, regístralo en `recomendaciones-para-backend.md`. No lo corrijas por tu cuenta.
+- Si detectaste un problema, una mejora o algo que falta o no te sirve del contrato del backend, regístralo en `recomendaciones-para-backend.md` como `Pendiente`. No lo corrijas por tu cuenta.
 
 ### Formato de cambios
 
@@ -184,9 +187,11 @@ Cambios necesarios, tests y documentación que se debe actualizar.
 ### Reglas
 
 - Usa estos estados: `Pendiente`, `Aprobado`, `Aplicado` o `Descartado`.
-- En los archivos del backend, cambia solo el estado de la entrada que atendiste. Si es `Aplicado`, indica la fecha y el hash del commit. Si es `Descartado`, indica el motivo.
+- En los archivos del backend, cambia solo el estado de la entrada que atendiste:
+  - `Aplicado`: indica la fecha y el hash del commit del frontend.
+  - `Descartado`: indica el motivo.
+- Los archivos del backend se modifican pero no se commitean desde aquí (ver "Commits").
 - `API.md` sigue siendo la referencia oficial de la API.
-- No hagas un commit solo para actualizar estos archivos.
 
 ### Palabras clave
 

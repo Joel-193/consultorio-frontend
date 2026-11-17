@@ -1,6 +1,8 @@
 # Inicio por rol — Plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Estado (2026-11-12):** ejecutado e integrado en `main`; casillas marcadas al cerrar la sesión según el historial de commits y los archivos entregados (no se re-verificó paso a paso).
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Reemplazar el saludo de Inicio por una pantalla propia para médico, secretaria y admin.
 
@@ -56,16 +58,16 @@ Cada caso se ejecuta al terminar su tarea y otra vez completo en la Tarea 5.
 - Produces: `usePatientNav(): { from?: string; list: string; listLabel: string }`.
 - Produces: `backLabel('/') === 'Inicio'` en `consultations/navigation.ts`.
 
-- [ ] **Paso 1: Aceptar `/` como origen.** Comparar con igualdad exacta `value === '/'`, nunca `startsWith('/')`, porque
+- [x] **Paso 1: Aceptar `/` como origen.** Comparar con igualdad exacta `value === '/'`, nunca `startsWith('/')`, porque
   aceptaría cualquier ruta. En `useClinicalNav`, `list` también acepta `/`, para que volver de una consulta a la ficha no
   pierda el origen.
-- [ ] **Paso 2: Usar las etiquetas.** Cambiar los `label` fijos («Pacientes», «Agenda») por `listLabel` y `backLabel`.
-- [ ] **Paso 3: Pasar el origen desde el panel.** En `AppointmentSheet`, «Ver ficha del paciente» recibe `state={{ list: from }}`.
-- [ ] **Paso 4: Verificar en el navegador.**
+- [x] **Paso 2: Usar las etiquetas.** Cambiar los `label` fijos («Pacientes», «Agenda») por `listLabel` y `backLabel`.
+- [x] **Paso 3: Pasar el origen desde el panel.** En `AppointmentSheet`, «Ver ficha del paciente» recibe `state={{ list: from }}`.
+- [x] **Paso 4: Verificar en el navegador.**
   - Con estado `/`: las tres pantallas dicen «Inicio» y vuelven a `/`.
   - Sin estado: dicen «Agenda» y «Pacientes», como hoy.
   - Con `from: '//evil.com'`: se ignora.
-- [ ] **Paso 5:** `bun run lint && bun run build` sin errores.
+- [x] **Paso 5:** `bun run lint && bun run build` sin errores.
 
 ### Task 2: Diálogo de cambio de estado reutilizable
 
@@ -78,12 +80,12 @@ Cada caso se ejecuta al terminar su tarea y otra vez completo en la Tarea 5.
 - Produces: `AppointmentStatusDialog({ appointment: Appointment, estado: NuevoEstado | null, onClose: () => void })`.
   `estado === null` significa cerrado. Es dueño de `observaciones`, `error` y la mutación.
 
-- [ ] **Paso 1: Mover la lógica sin cambiarla.** Mover `ACCIONES`, `confirm`, el estado y `ConfirmDialog` al archivo nuevo.
+- [x] **Paso 1: Mover la lógica sin cambiarla.** Mover `ACCIONES`, `confirm`, el estado y `ConfirmDialog` al archivo nuevo.
   Las observaciones se reinician con las de la cita cada vez que se abre.
-- [ ] **Paso 2: Usarlo desde el panel.** `AppointmentSheet` conserva solo `pending` y los botones.
-- [ ] **Paso 3: Verificar que el panel sigue igual (caso D1).** D1 se ejecuta **antes** del cambio para fijar la línea
+- [x] **Paso 2: Usarlo desde el panel.** `AppointmentSheet` conserva solo `pending` y los botones.
+- [x] **Paso 3: Verificar que el panel sigue igual (caso D1).** D1 se ejecuta **antes** del cambio para fijar la línea
   base y **después** para compararla. No se sigue a la Tarea 3 hasta que Agenda funcione igual.
-- [ ] **Paso 4:** `bun run lint && bun run build` sin errores.
+- [x] **Paso 4:** `bun run lint && bun run build` sin errores.
 
 ### Task 3: Consulta de hoy, lista, secretaria y admin
 
@@ -99,15 +101,15 @@ Cada caso se ejecuta al terminar su tarea y otra vez completo en la Tarea 5.
 - Produces: `TodayHeader({ actions?: ReactNode })`.
 - Produces: `NavItem.description?: string`.
 
-- [ ] **Paso 1: Escribir `useTodayAgenda`.**
+- [x] **Paso 1: Escribir `useTodayAgenda`.**
   - Usar la clave existente, para que `useAfterChange` y `useCreateConsultation` ya la invaliden.
   - No activar `refetchIntervalInBackground`: su valor por defecto ya pausa el intervalo con la pestaña oculta.
   - Calcular `hoy` con `todayApi()` en cada render.
   - Leer `dataUpdatedAt` dentro del hook para volver a renderizar en cada refresco. Sin eso, si los datos no cambian,
     ni «Retrasada» ni el cambio de día se actualizarían. Dejar un comentario que lo explique.
-- [ ] **Paso 1b: Aviso único.** `meta: { notifyOnce: true }` en `useTodayAgenda`. En `QueryCache`, `onError` omite el
+- [x] **Paso 1b: Aviso único.** `meta: { notifyOnce: true }` en `useTodayAgenda`. En `QueryCache`, `onError` omite el
   aviso si esa consulta ya avisó en esta racha y `onSuccess` reinicia la racha. Las demás consultas no cambian.
-- [ ] **Paso 2: Escribir `TodayAppointments`.**
+- [x] **Paso 2: Escribir `TodayAppointments`.**
   - Nota con `query.isRefetchError`: «Sin conexión» si `error.status === 0`; si no, «No se pudo actualizar»; más
     `· datos de las HH:MM`, con `dataUpdatedAt` en la zona del consultorio.
   - Orden de decisión: si hay `query.data`, mostrar datos; si no, carga o `ErrorState`. Así un refresco fallido no borra la lista.
@@ -116,13 +118,13 @@ Cada caso se ejecuta al terminar su tarea y otra vez completo en la Tarea 5.
   - Cada fila: botón «Ver detalle» que abre `AppointmentSheet` con `duration={duracion_cita}` y `from="/"`.
   - `showPhone` muestra el teléfono. **Nunca mostrar motivo ni observaciones en esta lista.**
   - Marca `DeletedPatientBadge` si `patient.deleted_at`.
-- [ ] **Paso 3: Escribir `SecretaryHome`.** `TodayHeader` con enlaces a `/appointments/new` (`state={{ from: '/' }}`) y
+- [x] **Paso 3: Escribir `SecretaryHome`.** `TodayHeader` con enlaces a `/appointments/new` (`state={{ from: '/' }}`) y
   `/patients/new` (`state={{ list: '/' }}`), más `TodayAppointments showPhone`.
-- [ ] **Paso 4: Escribir `AdminHome`.** Saludo actual y tarjetas desde `itemsForRol('admin')` sin `/`. Agregar `description`
+- [x] **Paso 4: Escribir `AdminHome`.** Saludo actual y tarjetas desde `itemsForRol('admin')` sin `/`. Agregar `description`
   en `NAV_ITEMS` para Usuarios, Horario de atención y Días no laborables.
-- [ ] **Paso 5: Escribir `HomePage`.** Elegir por `user.rol`, con un marcador simple para el médico hasta la Tarea 4.
-- [ ] **Paso 6: Verificar:** S1–S4, V1–V2, B1–B3, R1–R5, R4b, R4c, R7, C1.
-- [ ] **Paso 7:** `bun run lint && bun run build` sin errores.
+- [x] **Paso 5: Escribir `HomePage`.** Elegir por `user.rol`, con un marcador simple para el médico hasta la Tarea 4.
+- [x] **Paso 6: Verificar:** S1–S4, V1–V2, B1–B3, R1–R5, R4b, R4c, R7, C1.
+- [x] **Paso 7:** `bun run lint && bun run build` sin errores.
 
 ### Task 4: Médico: contadores y próxima paciente
 
@@ -134,30 +136,30 @@ Cada caso se ejecuta al terminar su tarea y otra vez completo en la Tarea 5.
 - Consumes: `useTodayAgenda` y `TodayAppointments` (Tarea 3); `AppointmentStatusDialog` (Tarea 2); `useMedicalHistory`.
 - Produces: `NextPatientCard({ cita: Appointment | undefined })`.
 
-- [ ] **Paso 1: Escribir `DoctorHome`.**
+- [x] **Paso 1: Escribir `DoctorHome`.**
   - Contadores según el spec, con la línea «N no asistió» solo si N > 0.
   - `const proxima = citas.find((c) => c.estado === 'programada')`.
   - Mientras la agenda carga: esqueletos, sin mostrar contadores en 0.
-- [ ] **Paso 2: Escribir `NextPatientCard`.**
+- [x] **Paso 2: Escribir `NextPatientCard`.**
   - `retrasada = cita.hora < nowInZone().time`.
   - `useMedicalHistory(cita.patient.id)`, con `key={cita.id}` desde el padre.
   - Estados de alergias según el spec, con reintento propio y sin usar datos anteriores.
   - «Registrar consulta» solo si `can.editClinical(user?.rol, cita.patient)`.
   - «Ver ficha» con `state={{ list: '/' }}`.
   - «No asistió» solo si `retrasada`.
-- [ ] **Paso 3: Fijar la cita del diálogo.** Guardar en estado la `Appointment` con la que se abrió y pasarle esa al
+- [x] **Paso 3: Fijar la cita del diálogo.** Guardar en estado la `Appointment` con la que se abrió y pasarle esa al
   diálogo, no la `cita` actual. El diálogo vive en `DoctorHome`, fuera del `key` de la tarjeta, para que no se cierre si
   la tarjeta cambia.
-- [ ] **Paso 4: Verificar:** A1–A4, E1–E3, T1–T4, M1–M5, V3, R6, H1, C2.
-- [ ] **Paso 5:** `bun run lint && bun run build` sin errores.
+- [x] **Paso 4: Verificar:** A1–A4, E1–E3, T1–T4, M1–M5, V3, R6, H1, C2.
+- [x] **Paso 5:** `bun run lint && bun run build` sin errores.
 
 ### Task 5: Verificación completa y cierre
 
-- [ ] **Paso 1:** ejecutar todos los casos de la tabla, con `page.route` y `page.clock`.
-- [ ] **Paso 2:** recorrido real, solo de lectura, con los tres roles contra el backend y los datos de prueba.
-- [ ] **Paso 3:** revisar a 390 px y en tema oscuro: sin desborde horizontal y con colores por tokens.
-- [ ] **Paso 4:** `bun run lint && bun run build` sin errores.
-- [ ] **Paso 5:** informar los resultados caso por caso y lo señalado por el revisor independiente.
+- [x] **Paso 1:** ejecutar todos los casos de la tabla, con `page.route` y `page.clock`.
+- [x] **Paso 2:** recorrido real, solo de lectura, con los tres roles contra el backend y los datos de prueba.
+- [x] **Paso 3:** revisar a 390 px y en tema oscuro: sin desborde horizontal y con colores por tokens.
+- [x] **Paso 4:** `bun run lint && bun run build` sin errores.
+- [x] **Paso 5:** informar los resultados caso por caso y lo señalado por el revisor independiente.
 
 ## Casos de prueba
 

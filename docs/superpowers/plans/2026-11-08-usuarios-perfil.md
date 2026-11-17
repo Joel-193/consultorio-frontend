@@ -1,6 +1,8 @@
 # Usuarios (admin), foto y perfil — Plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Estado (2026-11-12):** ejecutado e integrado en `main`; casillas marcadas al cerrar la sesión según el historial de commits y los archivos entregados (no se re-verificó paso a paso).
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** El admin gestiona las cuentas (crear admin/médico/secretaria, editar, desactivar/reactivar) en una tabla igual a la de Pacientes. Cada usuario tiene una foto opcional (iniciales por defecto) y una página «Mi perfil» para cambiar su foto y su contraseña. La regla de contraseña segura se activa con una variable de entorno.
 
@@ -49,10 +51,10 @@
 **Interfaces:**
 - Produces: `GET /users?search=&rol=&activo=&sort=&per_page=&page=`. `search` busca en `nombre` y `email` (`ilike`). `rol` ∈ enum. `activo` ∈ `1|0`. `SORTABLE = ['nombre','email','rol','created_at']`. Orden por defecto: `nombre`.
 
-- [ ] **Step 1: Tests** — `filters users by search on name or email`, `filters by rol and activo`, `sorts by -created_at`, `respects per_page`, `returns 422 for an unknown sort column`.
-- [ ] **Step 2:** `php artisan test --compact --filter=UserControllerTest` → FAIL.
-- [ ] **Step 3:** Implementar `IndexUserRequest` (`authorize` = `viewAny`) y usarlo en `index`.
-- [ ] **Step 4:** Tests → PASS.
+- [x] **Step 1: Tests** — `filters users by search on name or email`, `filters by rol and activo`, `sorts by -created_at`, `respects per_page`, `returns 422 for an unknown sort column`.
+- [x] **Step 2:** `php artisan test --compact --filter=UserControllerTest` → FAIL.
+- [x] **Step 3:** Implementar `IndexUserRequest` (`authorize` = `viewAny`) y usarlo en `index`.
+- [x] **Step 4:** Tests → PASS.
 
 ### Task 2: Backend — regla de contraseña configurable
 
@@ -63,8 +65,8 @@
 **Interfaces:**
 - Produces: `Password::defaults()` = `Password::min(8)` o, si `config('auth.password_strict')`, `Password::min(8)->mixedCase()->numbers()->symbols()`. `StoreUserRequest`/`UpdateUserRequest` ya lo usan.
 
-- [ ] **Step 1: Tests** — con `config(['auth.password_strict' => true])`: `'secreta123'` → 422 en `password`; `'Secreta123!'` → 201. Con `false`: `'secreta123'` → 201. Los mensajes llegan en español (revisar `lang/es/validation.php` → claves `password.mixed`, `.numbers`, `.symbols`; agregarlas si faltan).
-- [ ] **Step 2–4:** FAIL → implementar → PASS.
+- [x] **Step 1: Tests** — con `config(['auth.password_strict' => true])`: `'secreta123'` → 422 en `password`; `'Secreta123!'` → 201. Con `false`: `'secreta123'` → 201. Los mensajes llegan en español (revisar `lang/es/validation.php` → claves `password.mixed`, `.numbers`, `.symbols`; agregarlas si faltan).
+- [x] **Step 2–4:** FAIL → implementar → PASS.
 
 ### Task 3: Backend — foto de usuario
 
@@ -76,8 +78,8 @@
 **Interfaces:**
 - Produces: `POST /users/{user}/photo` (multipart, campo `foto`: `required|image|mimes:png,jpg,jpeg|max:1024`) → 200 `{data: User}` con `foto = "data:<mime>;base64,..."`. `DELETE /users/{user}/photo` → 200 `{data: User}` con `foto: null`. `User.foto: string|null` en todas las respuestas (`/me`, `/login`, `/users`).
 
-- [ ] **Step 1: Tests** — `admin uploads a photo for another user`, `user uploads own photo`, `secretaria cannot change another user's photo (403)`, `rejects a gif and a file over 1 MB (422 foto)`, `removes the photo`, `/me includes foto`. Usar `UploadedFile::fake()->createWithContent('a.png', <bytes de PNG 1×1>)` (sin GD, `fake()->image()` no sirve) y `->create('b.jpg', 1100, 'image/jpeg')` para el tamaño.
-- [ ] **Step 2–4:** FAIL → implementar → PASS. Mensajes 422 en español (`foto` → atributo «foto»).
+- [x] **Step 1: Tests** — `admin uploads a photo for another user`, `user uploads own photo`, `secretaria cannot change another user's photo (403)`, `rejects a gif and a file over 1 MB (422 foto)`, `removes the photo`, `/me includes foto`. Usar `UploadedFile::fake()->createWithContent('a.png', <bytes de PNG 1×1>)` (sin GD, `fake()->image()` no sirve) y `->create('b.jpg', 1100, 'image/jpeg')` para el tamaño.
+- [x] **Step 2–4:** FAIL → implementar → PASS. Mensajes 422 en español (`foto` → atributo «foto»).
 
 ### Task 4: Backend — cambiar la propia contraseña + docs
 
@@ -89,8 +91,8 @@
 **Interfaces:**
 - Produces: `PUT /me/password` `{current_password, password, password_confirmation}` → 204. Reglas: `current_password` → `required|current_password:sanctum` (mensaje «La contraseña actual no es correcta.»), `password` → `required|confirmed|different:current_password|Password::defaults()`. Borra los tokens distintos de `currentAccessToken()`.
 
-- [ ] **Step 1: Tests** — `changes the password and keeps the current token`, `revokes other tokens`, `422 when current password is wrong`, `422 when confirmation does not match`, `401 without token`.
-- [ ] **Step 2–4:** FAIL → implementar → PASS. `pint --dirty`; `php artisan test --compact` completo.
+- [x] **Step 1: Tests** — `changes the password and keeps the current token`, `revokes other tokens`, `422 when current password is wrong`, `422 when confirmation does not match`, `401 without token`.
+- [x] **Step 2–4:** FAIL → implementar → PASS. `pint --dirty`; `php artisan test --compact` completo.
 
 ### Task 5: Frontend — base compartida (tipos, avatar, env, contraseña)
 
@@ -107,7 +109,7 @@
 - `prepareAvatar(file: File): Promise<Blob>` en `src/lib/image.ts`: lanza `Error` con «Solo se permiten imágenes PNG o JPG.» o «La imagen supera 1 MB.»; recorta al centro y reduce a 256×256, fondo blanco, `toBlob('image/jpeg', 0.85)`.
 - `api.upload<T>(path: string, form: FormData)` en `src/lib/api.ts`: POST sin `Content-Type` (lo pone el navegador), mismo manejo de errores.
 
-- [ ] **Step 1:** Implementar; `bun run lint && bun run build` → OK.
+- [x] **Step 1:** Implementar; `bun run lint && bun run build` → OK.
 
 ### Task 6: Frontend — módulo Usuarios (tabla)
 
@@ -120,7 +122,7 @@
 - `USER_FILTERS = ['search', 'rol', 'activo'] as const`.
 - Columnas: Usuario (avatar + nombre, ordenable `nombre`), Correo (ordenable `email`), Rol (badge, ordenable `rol`), Estado (Activo/Inactivo, badge), Creado (`dd/MM/yyyy`, ordenable `created_at`, oculta por defecto), Opciones: Editar (`/users/:id/edit`), Desactivar (`ConfirmDialog`: «¿Desactivar a {nombre}? No podrá iniciar sesión.») o Reactivar; sin Desactivar en la fila propia. Filtros: Rol y Estado (selects). Búsqueda: «Buscar por nombre o correo…». Botón «Nuevo usuario». `mobileRow` como en Pacientes.
 
-- [ ] **Step 1:** Implementar; lint + build OK.
+- [x] **Step 1:** Implementar; lint + build OK.
 
 ### Task 7: Frontend — alta y edición de usuario
 
@@ -132,7 +134,7 @@
 - `/users/:id/edit`: mismos campos; contraseña opcional («Déjela vacía para no cambiarla»); sin rol ni activo si es el propio admin; guardar pide confirmación (`ConfirmDialog`) y al cancelar conserva lo escrito. `PhotoField` arriba: avatar grande, «Cambiar foto» (input file `accept="image/png,image/jpeg"`), «Quitar foto»; se guarda al elegir (toast).
 - Volver a la lista con el estado `from` como en Pacientes.
 
-- [ ] **Step 1:** Implementar; lint + build OK.
+- [x] **Step 1:** Implementar; lint + build OK.
 
 ### Task 8: Frontend — Mi perfil
 
@@ -144,11 +146,11 @@
 - Tarjeta «Datos»: `PhotoField` del usuario de la sesión, nombre, correo y rol (solo lectura).
 - Tarjeta «Cambiar contraseña»: contraseña actual, nueva (`showRules`), confirmar. Éxito → toast «Contraseña actualizada.» y formulario limpio; 422 bajo cada campo.
 
-- [ ] **Step 1:** Implementar; lint + build OK.
+- [x] **Step 1:** Implementar; lint + build OK.
 
 ### Task 9: Verificación y coordinación
 
-- [ ] Backend corriendo (`php artisan migrate` en `tesis`, `php artisan serve`) y `bun run dev`; en el navegador (admin): crear un médico con foto, editarlo, desactivar/reactivar, filtros y orden; el admin en su propia fila. Secretaria: «Mi perfil», cambiar foto y contraseña (actual errónea → error). Revisar 375 px y modo oscuro.
-- [ ] `PASSWORD_STRICT=true` + `VITE_PASSWORD_STRICT=true`: la lista muestra 5 requisitos y el backend rechaza `secreta123`.
-- [ ] Registrar en `.claude/docs/cambios-para-backend.md` (cambios hechos en el backend desde esta sesión) y en `../backend/.claude/docs/cambios-para-frontend.md` si corresponde.
-- [ ] Revisión independiente (`requesting-code-review`) y aviso por Telegram con capturas.
+- [x] Backend corriendo (`php artisan migrate` en `tesis`, `php artisan serve`) y `bun run dev`; en el navegador (admin): crear un médico con foto, editarlo, desactivar/reactivar, filtros y orden; el admin en su propia fila. Secretaria: «Mi perfil», cambiar foto y contraseña (actual errónea → error). Revisar 375 px y modo oscuro.
+- [x] `PASSWORD_STRICT=true` + `VITE_PASSWORD_STRICT=true`: la lista muestra 5 requisitos y el backend rechaza `secreta123`.
+- [x] Registrar en `.claude/docs/cambios-para-backend.md` (cambios hechos en el backend desde esta sesión) y en `../backend/.claude/docs/cambios-para-frontend.md` si corresponde.
+- [x] Revisión independiente (`requesting-code-review`) y aviso por Telegram con capturas.

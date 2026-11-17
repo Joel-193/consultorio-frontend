@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 @../backend/.claude/docs/TITULACION.md
 @../backend/.claude/docs/API.md
 
@@ -53,14 +57,31 @@ Cuando yo diga "termina la sesión", "cierra la sesión" o algo equivalente (o c
 
 ## Stack
 
-- React 19 + TypeScript + Vite. Gestor de paquetes: **bun** (`bun install`, `bun run dev`, `bun run build`, `bun run lint`).
-- Librerías previstas (instalar solo cuando se necesiten y con mi aprobación):
+- React 19 + TypeScript + Vite. Gestor de paquetes: **bun**.
+- Librerías en uso:
   - Rutas: React Router.
   - Datos del servidor: TanStack Query (caché, loading, errores, invalidación tras mutaciones).
   - Formularios: react-hook-form + zod.
-  - UI: Tailwind CSS + shadcn/ui.
+  - UI: Tailwind CSS 4 + shadcn/ui (`radix-ui`, `lucide-react`, `sonner`).
+  - Tablas: TanStack Table v9. Calendario de la agenda: FullCalendar 7 (`temporal-polyfill`). Gráficos: Recharts.
   - Fechas: date-fns con locale `es`.
 - No agregar otras dependencias sin preguntar.
+
+## Comandos
+
+```bash
+bun install
+bun run dev                          # Vite en http://localhost:5173 (necesita el backend en :8000)
+bun run lint                         # eslint .
+bun run build                        # tsc -b (TS 7) && vite build; también revisa los tipos de los tests
+bun test                             # runner de bun; tests junto al código (*.test.ts)
+bun test src/lib/money.test.ts       # un solo archivo
+bun test -t "texto del nombre"       # un solo test por nombre
+```
+
+- Los tests son unitarios, de lógica pura (sin DOM). `bun:test` se tipa a mano en `src/test/bun-test.d.ts` (no hay `@types/bun`): si usas un matcher nuevo, agrégalo ahí o fallará `bun run build`.
+- CI: `.github/workflows/ci.yml` corre lint, build y tests en GitHub Actions en cada push (bun fijado a 1.4.4; si se actualiza bun, cambiarlo ahí).
+- `e2e-local/` (ignorada por git, con su propia instalación): scripts locales de Playwright con la API simulada; ver su `README.md`. No forma parte de la verificación obligatoria.
 
 ## Estructura
 
@@ -72,8 +93,19 @@ src/
   theme/      proveedor de tema (claro/oscuro/sistema) y selector
   layouts/    layout con menú lateral según rol
   features/   un módulo por carpeta: patients/, appointments/, schedule/, users/ ...
-  components/ componentes compartidos (ui/ para shadcn)
+  components/ componentes compartidos (ui/ para shadcn, data-table/, event-calendar/)
 ```
+
+## Arquitectura
+
+- Proveedores (`src/main.tsx`): `ThemeProvider` → `QueryClientProvider` → `BrowserRouter` → `AuthProvider` → `TooltipProvider` → `App`. Todas las rutas están en `src/App.tsx`, anidadas en `RequireAuth` (sesión y roles) y `AppLayout`; la agenda se carga con `lazy` para no descargar FullCalendar hasta abrirla.
+- Cada módulo de `features/` tiene un `api.ts` con sus claves (`patientKeys`, `reportKeys`…), los hooks `useQuery`/`useMutation` y la invalidación. Las pantallas no llaman a `api` directamente.
+- Las claves de consulta cuelgan del recurso del que dependen, no del módulo que las usa: los reportes de ingresos y el dashboard usan `['payments', …]` y la disponibilidad `['schedule', …]`, para que las mutaciones de pagos o de bloqueos los refresquen solas. Al agregar una consulta derivada, colgarla del recurso que la cambia.
+- Avisos de error (`src/lib/query-client.ts`): toast global salvo 401, 422 y 429. Una consulta o mutación se excluye con `meta`: `handledStatuses: [409]` (la pantalla muestra ese código), `silent: true` (el error se muestra junto al dato) o `notifyOnce: true` (consultas con `refetchInterval`: un solo aviso por racha de fallos). Solo se reintentan fallos de conexión y 5xx.
+- `ApiError.body` trae el cuerpo completo del error (p. ej. `codigo`, `citas_pendientes`) para los 409/422 con datos extra.
+- Archivos: los PDF se piden con `api.blob` (los enlaces directos no llevan el token) y se abren con `src/lib/open-pdf.ts`; las subidas van con `api.upload` (FormData).
+- Volver a la misma vista: `features/*/navigation.ts` (pacientes, citas, consultas) pasan por `location.state` la pantalla de origen y la URL de la tabla con su página, filtros y orden. Los enlaces nuevos hacia fichas o formularios deben conservar ese estado.
+- El Inicio (`features/home/HomePage.tsx`) muestra una pantalla distinta por rol (`AdminHome`, `DoctorHome`, `SecretaryHome`).
 
 ## Conexión con la API
 
@@ -90,11 +122,12 @@ src/
 
 - Rutas protegidas: sin sesión → `/login`.
 - Menú y rutas según `user.rol` (`admin`, `medico`, `secretaria`), siguiendo la tabla de permisos de `API.md`:
-  - admin: usuarios, horario y bloqueos.
-  - secretaria: pacientes, agenda/citas; horario y bloqueos solo lectura.
-  - medico: pacientes (lectura), historia clínica, agenda (marcar atendida / no asistió), horario y bloqueos.
+  - admin: usuarios, tipos de consulta, horario y bloqueos, pagos (solo lectura), reportes.
+  - secretaria: pacientes, agenda/citas, pagos y cierre de caja, reportes de ingresos; horario y bloqueos solo lectura.
+  - medico: pacientes (lectura), historia clínica, consultas y embarazos, agenda (cambiar estados), horario y bloqueos, reportes.
+  - El reporte de disponibilidad es solo para admin y médico.
 - Ocultar botones de acciones no permitidas; el backend igual valida.
-- Menú y permisos de rutas: un solo lugar, `src/layouts/navigation.ts`. Permisos de botones: `src/auth/permissions.ts`.
+- Menú y permisos de rutas: un solo lugar, `src/layouts/navigation.ts` (`NAV_ITEMS`; `App.tsx` toma los roles con `navItem(ruta).roles`). Las subrutas más restringidas que su módulo (crear/editar, historia clínica) llevan su propio `RequireAuth roles={[…]}` en `App.tsx`. Permisos de botones: `can.*` en `src/auth/permissions.ts`.
 
 ## Interfaz
 
@@ -113,7 +146,7 @@ src/
 
 ## Tablas de datos
 
-Usar siempre `src/components/data-table/` (TanStack Table v9, ver ejemplo en `features/patients/PatientsPage.tsx`; la próxima es Usuarios del admin).
+Usar siempre `src/components/data-table/` (TanStack Table v9, ver ejemplo en `features/patients/PatientsPage.tsx`).
 
 - `useTableParams(FILTROS)` guarda página, `per_page` (5/10/20/50), `sort` y filtros en la URL.
 - Paginación, orden y filtros se hacen **en el backend**. Solo marcar `enableSorting` o agregar un filtro si API.md lo admite para ese endpoint; si no, avisar qué falta en el backend (no simularlo en el front).
@@ -127,13 +160,8 @@ Usar siempre `src/components/data-table/` (TanStack Table v9, ver ejemplo en `fe
 
 ## Orden de trabajo
 
-1. Base: cliente API, tipos, login, sesión, rutas protegidas, layout con menú por rol.
-2. Pacientes: listado con búsqueda y paginación, alta/edición, ficha.
-3. Agenda: calendario (`/appointments/agenda`), crear cita con horarios libres (`/schedule/available-slots`), reprogramar, cambiar estado.
-4. Historia clínica (médico).
-5. Horario de atención y bloqueos (admin/médico); al crear un bloqueo, mostrar `citas_afectadas`.
-6. Usuarios (admin).
-7. Módulos nuevos (consultas, pagos, reportes, dashboard) a medida que aparezcan en `API.md`.
+- Hecho: base (sesión, rutas, layout), pacientes, agenda, historia clínica, consultas, embarazos, horario y bloqueos, usuarios y perfil, tipos de consulta, notificaciones, pagos y cierre de caja, reportes (ingresos, disponibilidad, dashboard) e Inicio por rol.
+- Pendiente: lo que siga sin marcar en `TITULACION.md` y el log de sesión más reciente (p. ej. reportes de pacientes y de citas por período, auditoría de accesos), a medida que aparezca en `API.md`.
 
 No implementar pantallas contra endpoints que aún no existen en `API.md`.
 

@@ -1,6 +1,8 @@
 # Embarazos y controles prenatales — plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Estado (2026-11-12):** ejecutado e integrado en `main`; casillas marcadas al cerrar la sesión según el historial de commits y los archivos entregados (no se re-verificó paso a paso).
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Pestaña Embarazos en la ficha de la paciente y control prenatal guardado junto con la consulta, en un solo paso.
 
@@ -46,7 +48,7 @@ formularios) y una sección de control en `ConsultationForm`.
 - Produces: `POST /consultations` acepta `control_prenatal?: { peso, presion_sistolica, presion_diastolica, altura_uterina, fcf, movimientos_fetales, edema, observaciones }` (todos opcionales). Errores en `control_prenatal` (general) y `control_prenatal.<campo>`.
 - Produces: `ConsultationResource.control_prenatal: PrenatalControl | null` cuando la relación `prenatalControl` está cargada (`store` y `show`); ausente en el listado.
 
-- [ ] **Step 1: Tests que fallan** (Pest, `travelTo('2026-11-08 10:00')`, embarazo `en_curso` con FUM `2026-05-01`):
+- [x] **Step 1: Tests que fallan** (Pest, `travelTo('2026-11-08 10:00')`, embarazo `en_curso` con FUM `2026-05-01`):
   - `it('creates the consultation and its prenatal control together')`: POST con `control_prenatal: {peso: 68.5, presion_sistolica: 110, presion_diastolica: 70}` → 201, `data.control_prenatal.consultation_id` = id de la consulta, `semanas_gestacion` = 27, `PrenatalControl::count()` = 1.
   - `it('takes the appointment date for the control')`: con `appointment_id` de una cita de hoy → `data.control_prenatal.fecha` = `2026-11-08`.
   - `it('rejects a control when the patient has no ongoing pregnancy')`: embarazo `finalizado` → 422 en `control_prenatal`, `Consultation::count()` = 0.
@@ -54,11 +56,11 @@ formularios) y una sección de control en `ConsultationForm`.
   - `it('rolls back everything when the date is outside the pregnancy')`: `fecha` `2026-04-01` → 422 en `control_prenatal`, ni consulta ni control, cita sigue `programada`.
   - `it('keeps working without control_prenatal')`: POST actual → 201 y `data.control_prenatal` = `null`.
   - `it('shows the linked control in the consultation detail')`: GET `/consultations/{id}` → `data.control_prenatal.id`.
-- [ ] **Step 2:** `php artisan test --filter=ConsultationControllerTest` → los nuevos FALLAN.
-- [ ] **Step 3: Implementar.** Reglas: `'control_prenatal' => ['nullable', 'array']` más `measurementRules()` con claves prefijadas `control_prenatal.`. En `after()`: si viene `control_prenatal` y no hay errores en `patient_id`/`appointment_id`/`fecha`, buscar el embarazo `en_curso` de la paciente (sin él → error `control_prenatal`: «La paciente no tiene un embarazo en curso.»); presión con `StorePrenatalControlRequest::validatePressure` (adaptar para recibir la clave de error o crear un `Validator` auxiliar; el error debe quedar en `control_prenatal.presion_diastolica`); fecha con `validateDateWithinPregnancy` y el error movido a `control_prenatal`. Exponer `ongoingPregnancy(): ?Pregnancy` en el request. En el controlador, dentro de la transacción, `$pregnancy->prenatalControls()->create([...$data['control_prenatal'], 'consultation_id' => $consultation->id, 'fecha' => $consultation->fecha])`; quitar `control_prenatal` de `Consultation::create`. `store` y `show` cargan `prenatalControl`; el resource usa `PrenatalControlResource` con `whenLoaded`.
-- [ ] **Step 4:** `php artisan test` → todo PASA; `vendor/bin/pint`.
-- [ ] **Step 5:** `API.md` (sección Consultas: campo `control_prenatal`, errores, `control_prenatal` en la respuesta), Bruno (ejemplo con control), entrada `Pendiente` en `cambios-para-frontend.md` con el commit.
-- [ ] **Step 6: Commit** (backend): `Guarda el control prenatal junto con la consulta`.
+- [x] **Step 2:** `php artisan test --filter=ConsultationControllerTest` → los nuevos FALLAN.
+- [x] **Step 3: Implementar.** Reglas: `'control_prenatal' => ['nullable', 'array']` más `measurementRules()` con claves prefijadas `control_prenatal.`. En `after()`: si viene `control_prenatal` y no hay errores en `patient_id`/`appointment_id`/`fecha`, buscar el embarazo `en_curso` de la paciente (sin él → error `control_prenatal`: «La paciente no tiene un embarazo en curso.»); presión con `StorePrenatalControlRequest::validatePressure` (adaptar para recibir la clave de error o crear un `Validator` auxiliar; el error debe quedar en `control_prenatal.presion_diastolica`); fecha con `validateDateWithinPregnancy` y el error movido a `control_prenatal`. Exponer `ongoingPregnancy(): ?Pregnancy` en el request. En el controlador, dentro de la transacción, `$pregnancy->prenatalControls()->create([...$data['control_prenatal'], 'consultation_id' => $consultation->id, 'fecha' => $consultation->fecha])`; quitar `control_prenatal` de `Consultation::create`. `store` y `show` cargan `prenatalControl`; el resource usa `PrenatalControlResource` con `whenLoaded`.
+- [x] **Step 4:** `php artisan test` → todo PASA; `vendor/bin/pint`.
+- [x] **Step 5:** `API.md` (sección Consultas: campo `control_prenatal`, errores, `control_prenatal` en la respuesta), Bruno (ejemplo con control), entrada `Pendiente` en `cambios-para-frontend.md` con el commit.
+- [x] **Step 6: Commit** (backend): `Guarda el control prenatal junto con la consulta`.
 
 ### Task 2: Frontend — tipos y API de embarazos
 
@@ -72,9 +74,9 @@ formularios) y una sección de control en `ConsultationForm`.
 - Produces (hooks): `pregnancyKeys` (`all = ['pregnancies']`, `byPatient(id)`, `detail(id)`, `controls(id)`), `usePatientPregnancies(patientId, enabled = true)` (`GET /pregnancies?patient_id=&per_page=50`), `useOngoingPregnancy(patientId, enabled)` (deriva el `en_curso` del anterior), `usePregnancyControls(id, enabled)`, `useCreatePregnancy()`, `useUpdatePregnancy(id)`, `useCreateControl(pregnancyId)` (con `consultation_id`), `useUpdateControl(pregnancyId, controlId)`. Toda mutación invalida `['pregnancies']`; `useCreateControl` además `consultationKeys.all`.
 - Modify: `useCreateConsultation` invalida también `['pregnancies']`.
 
-- [ ] **Step 1:** Escribir tipos y hooks siguiendo `features/consultations/api.ts`.
-- [ ] **Step 2:** `bun run build` → PASA.
-- [ ] **Step 3: Commit**: `Agrega tipos y API de embarazos y controles`.
+- [x] **Step 1:** Escribir tipos y hooks siguiendo `features/consultations/api.ts`.
+- [x] **Step 2:** `bun run build` → PASA.
+- [x] **Step 3: Commit**: `Agrega tipos y API de embarazos y controles`.
 
 ### Task 3: Pestaña «Embarazos» en la ficha
 
@@ -92,10 +94,10 @@ formularios) y una sección de control en `ConsultationForm`.
 - Produces: `controlSchema` (zod) y `ControlFields({ form, prefix })` donde `prefix` es `''` o `'control_prenatal.'`; `toControlInput(values): PrenatalControlInput` (strings vacíos → `null`, números parseados).
 - Produces: `PregnanciesTab({ patientId, canEdit, list })`, igual firma que `ConsultationsTab`.
 
-- [ ] **Step 1:** Implementar la pestaña: resumen con semanas actuales como dato principal, FPP, FUM, riesgo, observaciones; «Corregir» y «Finalizar embarazo» (`ConfirmDialog`: «¿Finalizar el embarazo de {paciente} (FPP {dd/MM/yyyy})?»); aviso si `semanas_actuales > 42`; tabla de controles; «Embarazos anteriores» desplegables (piden controles al abrir); estado vacío con «Registrar embarazo». Guardar una corrección pide confirmación y conserva lo escrito si se cancela.
-- [ ] **Step 2:** `bun run lint && bun run build` → PASA.
-- [ ] **Step 3: Verificar en el navegador** (médico, backend con seed): registrar, corregir FUM (cambian FPP y semanas), finalizar, reabrir con otro en curso → 422 bajo «Estado»; paciente eliminada sin botones; 375 px sin scroll horizontal; tema oscuro.
-- [ ] **Step 4: Commit**: `Agrega la pestaña Embarazos con controles prenatales`.
+- [x] **Step 1:** Implementar la pestaña: resumen con semanas actuales como dato principal, FPP, FUM, riesgo, observaciones; «Corregir» y «Finalizar embarazo» (`ConfirmDialog`: «¿Finalizar el embarazo de {paciente} (FPP {dd/MM/yyyy})?»); aviso si `semanas_actuales > 42`; tabla de controles; «Embarazos anteriores» desplegables (piden controles al abrir); estado vacío con «Registrar embarazo». Guardar una corrección pide confirmación y conserva lo escrito si se cancela.
+- [x] **Step 2:** `bun run lint && bun run build` → PASA.
+- [x] **Step 3: Verificar en el navegador** (médico, backend con seed): registrar, corregir FUM (cambian FPP y semanas), finalizar, reabrir con otro en curso → 422 bajo «Estado»; paciente eliminada sin botones; 375 px sin scroll horizontal; tema oscuro.
+- [x] **Step 4: Commit**: `Agrega la pestaña Embarazos con controles prenatales`.
 
 ### Task 4: Control prenatal en «Nueva consulta»
 
@@ -108,10 +110,10 @@ formularios) y una sección de control en `ConsultationForm`.
 - Consumes: `controlSchema`, `ControlFields`, `toControlInput` (Task 3); `useOngoingPregnancy` (Task 2).
 - Produces: `ConsultationFormSubmit.control_prenatal?: PrenatalControlInput`.
 
-- [ ] **Step 1:** Implementar: sección visible solo en `mode="create"` con `pregnancy`; encabezado «Semana N · FPP dd/MM/yyyy» (N estimada con `differenceInDays(fecha, fum) / 7`, etiquetada «estimada»); interruptor «Registrar control prenatal» activado; con interruptor activado y sin medidas → error «Ingrese al menos una medida o desactive el control.»; el error general `control_prenatal` del 422 se muestra en la sección. La confirmación de guardado menciona que se guarda también el control.
-- [ ] **Step 2:** `bun run lint && bun run build` → PASA.
-- [ ] **Step 3: Verificar en el navegador:** con control (aparece en la pestaña con semanas), presión inválida (error bajo el campo, nada guardado), desde una cita (fecha de la cita), paciente sin embarazo (sin sección), interruptor apagado (sin control).
-- [ ] **Step 4: Commit**: `Registra el control prenatal junto con la consulta`.
+- [x] **Step 1:** Implementar: sección visible solo en `mode="create"` con `pregnancy`; encabezado «Semana N · FPP dd/MM/yyyy» (N estimada con `differenceInDays(fecha, fum) / 7`, etiquetada «estimada»); interruptor «Registrar control prenatal» activado; con interruptor activado y sin medidas → error «Ingrese al menos una medida o desactive el control.»; el error general `control_prenatal` del 422 se muestra en la sección. La confirmación de guardado menciona que se guarda también el control.
+- [x] **Step 2:** `bun run lint && bun run build` → PASA.
+- [x] **Step 3: Verificar en el navegador:** con control (aparece en la pestaña con semanas), presión inválida (error bajo el campo, nada guardado), desde una cita (fecha de la cita), paciente sin embarazo (sin sección), interruptor apagado (sin control).
+- [x] **Step 4: Commit**: `Registra el control prenatal junto con la consulta`.
 
 ### Task 5: Detalle de consulta y contexto clínico
 
@@ -122,13 +124,13 @@ formularios) y una sección de control en `ConsultationForm`.
 **Interfaces:**
 - Consumes: `Consultation.control_prenatal` (Task 1/2), `useOngoingPregnancy`, `ControlFormSheet` (Task 3).
 
-- [ ] **Step 1:** Implementar. El botón aparece solo si no hay control, la paciente está activa y tiene embarazo en curso; los 422 de fecha se muestran en el sheet.
-- [ ] **Step 2:** `bun run lint && bun run build` → PASA; verificar ambos casos en el navegador.
-- [ ] **Step 3: Commit**: `Muestra el control prenatal en la consulta y el embarazo en el contexto clínico`.
+- [x] **Step 1:** Implementar. El botón aparece solo si no hay control, la paciente está activa y tiene embarazo en curso; los 422 de fecha se muestran en el sheet.
+- [x] **Step 2:** `bun run lint && bun run build` → PASA; verificar ambos casos en el navegador.
+- [x] **Step 3: Commit**: `Muestra el control prenatal en la consulta y el embarazo en el contexto clínico`.
 
 ### Task 6: Cierre
 
-- [ ] Revisión visual con la skill impeccable de la pestaña y la sección (jerarquía, móvil, tema oscuro); aplicar ajustes.
-- [ ] Marcar `Aplicado` en `../backend/.claude/docs/cambios-para-frontend.md`: «Embarazos y controles prenatales» y «404 en español» (con hashes), y la entrada nueva de Task 1.
-- [ ] Revisión final de la rama (`requesting-code-review`), `bun run lint`, `bun run build`, `php artisan test`.
-- [ ] Aviso por Telegram con resumen y commits.
+- [x] Revisión visual con la skill impeccable de la pestaña y la sección (jerarquía, móvil, tema oscuro); aplicar ajustes.
+- [x] Marcar `Aplicado` en `../backend/.claude/docs/cambios-para-frontend.md`: «Embarazos y controles prenatales» y «404 en español» (con hashes), y la entrada nueva de Task 1.
+- [x] Revisión final de la rama (`requesting-code-review`), `bun run lint`, `bun run build`, `php artisan test`.
+- [x] Aviso por Telegram con resumen y commits.

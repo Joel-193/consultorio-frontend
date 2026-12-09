@@ -17,7 +17,9 @@ import { CashClosingPage } from '@/features/payments/CashClosingPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { AvailabilityReportPage } from '@/features/reports/AvailabilityReportPage'
 import { DashboardPage } from '@/features/reports/DashboardPage'
+import { AppointmentsReportPage } from '@/features/reports/AppointmentsReportPage'
 import { IncomeReportPage } from '@/features/reports/IncomeReportPage'
+import { PatientsReportPage } from '@/features/reports/PatientsReportPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
@@ -85,6 +87,8 @@ export function App() {
           {/* Reportes: cualquier rol (solo totales) */}
           <Route path="/reports" element={<DashboardPage />} />
           <Route path="/reports/income" element={<IncomeReportPage />} />
+          <Route path="/reports/patients" element={<PatientsReportPage />} />
+          <Route path="/reports/appointments" element={<AppointmentsReportPage />} />
           <Route element={<RequireAuth roles={['admin', 'medico']} />}>
             <Route path="/reports/availability" element={<AvailabilityReportPage />} />
           </Route>

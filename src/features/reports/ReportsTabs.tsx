@@ -1,4 +1,4 @@
-import { CalendarRangeIcon, ChartColumnIcon, LayoutDashboardIcon } from 'lucide-react'
+import { CalendarCheckIcon, CalendarRangeIcon, ChartColumnIcon, LayoutDashboardIcon, UsersIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { can } from '@/auth/permissions'
@@ -7,10 +7,12 @@ import { cn } from '@/lib/utils'
 const TABS = [
   { to: '/reports', label: 'Resumen', icon: LayoutDashboardIcon },
   { to: '/reports/income', label: 'Ingresos', icon: ChartColumnIcon },
+  { to: '/reports/patients', label: 'Pacientes', icon: UsersIcon },
+  { to: '/reports/appointments', label: 'Citas', icon: CalendarCheckIcon },
   { to: '/reports/availability', label: 'Disponibilidad', icon: CalendarRangeIcon },
 ]
 
-/** Selector "Resumen | Ingresos | Disponibilidad" (la última, solo admin y médico). */
+/** Selector "Resumen | Ingresos | Pacientes | Citas | Disponibilidad" (la última, solo admin y médico). */
 export function ReportsTabs() {
   const { pathname } = useLocation()
   const { user } = useAuth()

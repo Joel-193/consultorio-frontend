@@ -32,6 +32,53 @@ export interface IncomeReport {
   por_servicio: { service_id: number; servicio: string; cantidad: number; total: number }[]
 }
 
+/** Una categoría de las distribuciones del reporte de pacientes (siempre vienen todas, en orden fijo). */
+export interface DistributionItem {
+  categoria: string
+  cantidad: number
+}
+
+/** `GET /reports/patients` (RF22): altas del período y distribución de los pacientes activos. Sin datos personales. */
+export interface PatientsReport {
+  periodo: PeriodoReporte
+  anio: number
+  mes: number | null
+  desde: string
+  /** Hasta hoy: nadie se registra en el futuro. */
+  hasta: string
+  agrupacion: 'dia' | 'mes'
+  filas: { periodo: string; nuevos: number; acumulados: number }[]
+  totales: { nuevos: number; total_activos: number }
+  /** `soltera`, `casada`, `union_libre`, `divorciada`, `viuda` y `sin_dato`. */
+  por_estado_civil: DistributionItem[]
+  /** Rangos `0-17`, `18-24`, `25-34`, `35-44`, `45-54` y `55+`, a la fecha `hasta`. */
+  por_edad: DistributionItem[]
+}
+
+/** Conteo de citas por estado: una fila del reporte, un total o un tipo de consulta. */
+export interface AppointmentCounts {
+  programadas: number
+  atendidas: number
+  no_asistio: number
+  canceladas: number
+  total: number
+}
+
+/** `GET /reports/appointments` (RF23): citas por estado y por tipo de consulta. Sin datos de pacientes. */
+export interface AppointmentsReport {
+  periodo: PeriodoReporte
+  anio: number
+  mes: number | null
+  desde: string
+  /** Final del período: cuenta lo agendado por adelantado. */
+  hasta: string
+  agrupacion: 'dia' | 'mes'
+  filas: (AppointmentCounts & { periodo: string })[]
+  /** `tasa_inasistencia`: % de las citas resueltas (atendidas y no asistió); `null` si ninguna se resolvió. */
+  totales: AppointmentCounts & { tasa_inasistencia: number | null }
+  por_tipo: (AppointmentCounts & { tipo_id: number | null; tipo: string; tasa_inasistencia: number | null })[]
+}
+
 /** `GET /dashboard` */
 export interface Dashboard {
   fecha: string

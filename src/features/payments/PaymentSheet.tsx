@@ -93,11 +93,21 @@ function PaymentForm({
   const attended = useAttendedAppointments(patientId)
 
   const submit = form.handleSubmit(async (values) => {
+    const monto = parseMoney(values.monto)!
+    const precio = services.data?.find((s) => String(s.id) === values.service_id)?.precio
+    if (precio !== undefined && monto > precio) {
+      form.setError('monto', {
+        type: 'max',
+        message: `No puede superar el precio del servicio (${formatMoney(precio)}). Para un descuento, ingrese un monto menor.`,
+      })
+      return
+    }
+
     try {
       const payment = await create.mutateAsync({
         patient_id: values.patient_id,
         service_id: Number(values.service_id),
-        monto: parseMoney(values.monto)!,
+        monto,
         metodo_pago: values.metodo_pago,
         referencia: values.metodo_pago === 'transferencia' ? values.referencia : null,
         banco: values.metodo_pago === 'transferencia' ? values.banco || null : null,

@@ -111,7 +111,7 @@ function AvailabilityContent({ data, stale }: { data: AvailabilityReport; stale:
       </section>
 
       {proxima && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted px-4 py-3 text-sm">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm">
           <CalendarClockIcon className="size-4 text-muted-foreground" aria-hidden />
           <span className="font-medium">Próxima ausencia:</span>
           <span>
@@ -187,7 +187,7 @@ function TipoBloqueo({ tipo }: { tipo: AvailabilityBlock['tipo'] }) {
 function BlocksTable({ bloqueos }: { bloqueos: AvailabilityBlock[] }) {
   return (
     <>
-      <div className="hidden rounded-lg border md:block">
+      <div className="hidden rounded-lg border bg-card md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -217,7 +217,7 @@ function BlocksTable({ bloqueos }: { bloqueos: AvailabilityBlock[] }) {
           </TableBody>
         </Table>
       </div>
-      <ul className="divide-y divide-border rounded-lg border px-4 md:hidden">
+      <ul className="divide-y divide-border rounded-lg border bg-card px-4 md:hidden">
         {bloqueos.map((b) => (
           <li key={b.id} className="space-y-1 py-3 text-sm">
             <p className="flex items-center justify-between gap-2">

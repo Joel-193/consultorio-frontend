@@ -89,7 +89,7 @@ const conMovimientos = (row: IncomeRow) =>
   row.efectivo_cantidad + row.transferencias_cantidad + row.pendientes_cantidad + row.anulados_cantidad > 0
 
 /** Primera columna fija en el móvil (scroll horizontal); en PC caben todas y el encabezado queda fijo. */
-const COLUMNA_FIJA = 'max-md:sticky max-md:left-0 max-md:z-1 max-md:bg-background'
+const COLUMNA_FIJA = 'max-md:sticky max-md:left-0 max-md:z-1 max-md:bg-card'
 
 function ReportContent({ data, stale, hideEmpty }: { data: IncomeReport; stale: boolean; hideEmpty: boolean }) {
   const porDia = data.agrupacion === 'dia'
@@ -137,9 +137,9 @@ function ReportContent({ data, stale, hideEmpty }: { data: IncomeReport; stale: 
           </Card>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            <div className="min-w-0 rounded-lg border xl:col-span-2">
+            <div className="min-w-0 rounded-lg border bg-card xl:col-span-2">
               <Table containerClassName="rounded-lg md:overflow-visible">
-                <TableHeader className="[&_th]:bg-background md:[&_th]:sticky md:[&_th]:top-23 md:[&_th]:z-10">
+                <TableHeader className="[&_th]:bg-card [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg md:[&_th]:sticky md:[&_th]:top-23 md:[&_th]:z-10">
                   <TableRow>
                     <TableHead className={cn(COLUMNA_FIJA, 'z-2')}>{porDia ? 'Día' : 'Mes'}</TableHead>
                     <TableHead>Efectivo</TableHead>

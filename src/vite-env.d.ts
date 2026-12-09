@@ -9,3 +9,7 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+/** Versión de `package.json` y fecha de compilación (ver vite.config.ts). */
+declare const __APP_VERSION__: string
+declare const __BUILD_FECHA__: string

@@ -1,4 +1,5 @@
 import {
+  ActivityIcon,
   CalendarDaysIcon,
   CalendarOffIcon,
   ChartColumnIcon,
@@ -66,6 +67,13 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['admin'],
   },
   { to: '/users', label: 'Usuarios', description: 'Cree y administre las cuentas del personal.', icon: UserCogIcon, roles: ['admin'] },
+  {
+    to: '/estado',
+    label: 'Estado del sistema',
+    description: 'Versión, vencimiento de la sesión y últimos avisos.',
+    icon: ActivityIcon,
+    roles: ['admin'],
+  },
   {
     to: '/audit',
     label: 'Auditoría',

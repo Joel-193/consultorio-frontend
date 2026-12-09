@@ -24,6 +24,7 @@ import { ProfilePage } from '@/features/profile/ProfilePage'
 import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
 import { AuditPage } from '@/features/audit/AuditPage'
+import { EstadoPage } from '@/features/status/EstadoPage'
 import { UserCreatePage, UserEditPage } from '@/features/users/UserFormPages'
 import { UsersPage } from '@/features/users/UsersPage'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -103,6 +104,11 @@ export function App() {
           {/* Tipos de consulta: solo el admin los gestiona; los demás roles solo los eligen al agendar. */}
           <Route element={<RequireAuth roles={navItem('/consultation-types').roles} />}>
             <Route path="/consultation-types" element={<ConsultationTypesPage />} />
+          </Route>
+
+          {/* Estado del sistema: verificación rápida para el admin (versión, sesión y avisos). */}
+          <Route element={<RequireAuth roles={navItem('/estado').roles} />}>
+            <Route path="/estado" element={<EstadoPage />} />
           </Route>
 
           {/* Auditoría: solo el admin (bitácora de accesos y cambios). */}

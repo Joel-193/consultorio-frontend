@@ -8,6 +8,11 @@ describe('canAccess', () => {
     expect(canAccess('/audit', 'secretaria')).toBe(false)
   })
 
+  test('el estado del sistema es solo para el admin', () => {
+    expect(canAccess('/estado', 'admin')).toBe(true)
+    expect(canAccess('/estado', 'secretaria')).toBe(false)
+  })
+
   test('los pacientes no son para el admin', () => {
     expect(canAccess('/patients/5', 'medico')).toBe(true)
     expect(canAccess('/patients/5', 'admin')).toBe(false)

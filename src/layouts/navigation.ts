@@ -6,6 +6,7 @@ import {
   HouseIcon,
   ReceiptIcon,
   StethoscopeIcon,
+  ShieldCheckIcon,
   UserCogIcon,
   UsersIcon,
   type LucideIcon,
@@ -65,6 +66,13 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['admin'],
   },
   { to: '/users', label: 'Usuarios', description: 'Cree y administre las cuentas del personal.', icon: UserCogIcon, roles: ['admin'] },
+  {
+    to: '/audit',
+    label: 'Auditoría',
+    description: 'Bitácora de accesos y cambios de datos clínicos.',
+    icon: ShieldCheckIcon,
+    roles: ['admin'],
+  },
 ]
 
 export const navItem = (to: string) => NAV_ITEMS.find((item) => item.to === to)!

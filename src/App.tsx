@@ -23,6 +23,7 @@ import { PatientsReportPage } from '@/features/reports/PatientsReportPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { BlocksPage } from '@/features/schedule/BlocksPage'
 import { HoursPage } from '@/features/schedule/HoursPage'
+import { AuditPage } from '@/features/audit/AuditPage'
 import { UserCreatePage, UserEditPage } from '@/features/users/UserFormPages'
 import { UsersPage } from '@/features/users/UsersPage'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -102,6 +103,11 @@ export function App() {
           {/* Tipos de consulta: solo el admin los gestiona; los demás roles solo los eligen al agendar. */}
           <Route element={<RequireAuth roles={navItem('/consultation-types').roles} />}>
             <Route path="/consultation-types" element={<ConsultationTypesPage />} />
+          </Route>
+
+          {/* Auditoría: solo el admin (bitácora de accesos y cambios). */}
+          <Route element={<RequireAuth roles={navItem('/audit').roles} />}>
+            <Route path="/audit" element={<AuditPage />} />
           </Route>
 
           {/* Usuarios: solo el admin. */}

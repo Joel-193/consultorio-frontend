@@ -1,6 +1,7 @@
 import { MenuIcon, UserRoundCogIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { useAuth } from '@/auth/useAuth'
@@ -23,6 +24,7 @@ function initialSidebarOpen() {
 /** Layout de todas las páginas protegidas: barra lateral + barra superior + contenido. */
 export function AppLayout() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
   const [defaultOpen] = useState(initialSidebarOpen)
   if (!user) return null
 
@@ -32,7 +34,10 @@ export function AppLayout() {
       <SidebarInset className="min-w-0 bg-background">
         <TopBar />
         <main className="flex flex-1 flex-col px-3 pb-6 sm:px-4 lg:px-6">
-          <Outlet />
+          {/* Un error en una página no tumba el menú: la clave por ruta lo reinicia al navegar. */}
+          <ErrorBoundary key={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </SidebarInset>
     </SidebarProvider>

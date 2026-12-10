@@ -12,11 +12,15 @@ const TABS = [
   { to: '/reports/availability', label: 'Disponibilidad', icon: CalendarRangeIcon },
 ]
 
-/** Selector "Resumen | Ingresos | Pacientes | Citas | Disponibilidad" (la última, solo admin y médico). */
+/** Selector de reportes. «Ingresos» y «Disponibilidad» solo para admin y médico. */
 export function ReportsTabs() {
   const { pathname } = useLocation()
   const { user } = useAuth()
-  const tabs = TABS.filter((tab) => tab.to !== '/reports/availability' || can.viewAvailability(user?.rol))
+  const tabs = TABS.filter((tab) => {
+    if (tab.to === '/reports/availability') return can.viewAvailability(user?.rol)
+    if (tab.to === '/reports/income') return can.viewIncome(user?.rol)
+    return true
+  })
   return (
     <nav aria-label="Vista de reportes" className="inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground">
       {tabs.map(({ to, label, icon: Icon }) => {

@@ -69,6 +69,7 @@ function SummaryCard({
 
 /** `/payments/cash-closing` — cierre de caja del día (secretaria; admin solo lee). */
 export function CashClosingPage() {
+  const { user } = useAuth()
   const today = nowInZone().date
   const [params, setParams] = useSearchParams()
   const requested = params.get('date')
@@ -156,7 +157,9 @@ export function CashClosingPage() {
 
           <ClosingBar data={data} />
 
-          {data.pagos.length === 0 ? (
+          {!can.viewPaymentList(user?.rol) ? (
+            <EmptyState icon={ReceiptIcon} title="Detalle de pagos" description="El detalle de los pagos del día lo ve la secretaría." />
+          ) : data.pagos.length === 0 ? (
             <EmptyState icon={ReceiptIcon} title="Sin pagos este día" description="No se registró ningún cobro en esta fecha." />
           ) : (
             <DayPayments payments={data.pagos} onVoid={setVoiding} />

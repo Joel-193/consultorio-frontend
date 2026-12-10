@@ -2,6 +2,8 @@ import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { BanknoteIcon, CalendarCheckIcon, ClockIcon, UsersIcon, WalletIcon } from 'lucide-react'
 import { Link } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { can } from '@/auth/permissions'
 import { ErrorState } from '@/components/ListStates'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,8 +28,34 @@ const BARRA_ESTADO: Record<EstadoCita, string> = {
 
 const mesLargo = (iso: string) => format(parseISO(iso), "MMMM 'de' yyyy", { locale: es })
 
-/** `/reports` — resumen del consultorio (cualquier rol; solo totales, sin datos de pacientes). */
+/** `/reports`: el resumen con montos es para admin y médico; la secretaria ve los reportes sin dinero. */
 export function DashboardPage() {
+  const { user } = useAuth()
+  if (!can.viewIncome(user?.rol)) return <ReportsWithoutMoney />
+  return <MoneyDashboardPage />
+}
+
+/** Reportes de la secretaria: pacientes y citas (sin ingresos, sin el resumen con montos). */
+function ReportsWithoutMoney() {
+  return (
+    <>
+      <PageHeader title="Reportes" description="Pacientes y citas por período." actions={<ReportsTabs />} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link to="/reports/patients" className="rounded-lg border bg-card p-4 hover:bg-muted">
+          <span className="font-medium">Pacientes</span>
+          <span className="block text-sm text-muted-foreground">Altas por período, total y distribución.</span>
+        </Link>
+        <Link to="/reports/appointments" className="rounded-lg border bg-card p-4 hover:bg-muted">
+          <span className="font-medium">Citas</span>
+          <span className="block text-sm text-muted-foreground">Citas por período, estado y tipo de consulta.</span>
+        </Link>
+      </div>
+    </>
+  )
+}
+
+/** Resumen del consultorio con montos (admin y médico; solo totales, sin datos de pacientes). */
+function MoneyDashboardPage() {
   const query = useDashboard()
   const data = query.data
 

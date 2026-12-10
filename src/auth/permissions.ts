@@ -18,8 +18,12 @@ export const can = {
   manageSchedule: (rol: Rol | undefined) => rol === 'admin' || rol === 'medico',
   /** Registrar pagos, confirmar transferencias y anular (el admin solo los ve). */
   managePayments: (rol: Rol | undefined) => rol === 'secretaria',
+  /** Lista de pagos, recibos y detalle de pagos del cierre de caja (admin: 403, solo totales). */
+  viewPaymentList: (rol: Rol | undefined) => rol === 'secretaria',
   /** Cerrar la caja del día (guardar la foto de sus totales). */
   closeCash: (rol: Rol | undefined) => rol === 'secretaria',
+  /** Reporte de ingresos y resumen con montos (secretaria: 403). */
+  viewIncome: (rol: Rol | undefined) => rol === 'admin' || rol === 'medico',
   /** Reporte de disponibilidad de la agenda (ausencias y cierres). */
   viewAvailability: (rol: Rol | undefined) => rol === 'admin' || rol === 'medico',
   /** Ver historia clínica y consultas (secretaria y admin: 403). */

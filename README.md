@@ -73,3 +73,11 @@ export default defineConfig([
 ])
 
 ```
+
+## Qué ve cada rol (provisional, confirmar con el doctor)
+
+- **Admin:** Inicio con resumen y reportes con montos (resumen, ingresos y disponibilidad). En Pagos solo ve el cierre de caja con totales; no ve la lista de pagos ni los recibos (`/payments` redirige al cierre). Ve el reporte de ingresos, igual que el médico.
+- **Médico:** Reportes con montos (resumen e ingresos), sin pagos ni cierre de caja.
+- **Secretaria:** pagos, recibos y cierre de caja completo. Reportes de pacientes y citas, sin montos (sin resumen ni ingresos).
+
+La interfaz oculta lo que el backend no permite (`src/auth/permissions.ts`); el backend es quien valida.

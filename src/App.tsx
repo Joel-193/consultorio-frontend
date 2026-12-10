@@ -14,7 +14,7 @@ import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { PatientCreatePage, PatientEditPage } from '@/features/patients/PatientFormPages'
 import { PatientsPage } from '@/features/patients/PatientsPage'
 import { CashClosingPage } from '@/features/payments/CashClosingPage'
-import { PaymentsPage } from '@/features/payments/PaymentsPage'
+import { PaymentsIndex } from '@/features/payments/PaymentsPage'
 import { AvailabilityReportPage } from '@/features/reports/AvailabilityReportPage'
 import { DashboardPage } from '@/features/reports/DashboardPage'
 import { AppointmentsReportPage } from '@/features/reports/AppointmentsReportPage'
@@ -82,13 +82,15 @@ export function App() {
 
           {/* Pagos y cierre de caja: la secretaria gestiona; el admin solo lee (el médico ve el estado en la consulta). */}
           <Route element={<RequireAuth roles={navItem('/payments').roles} />}>
-            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/payments" element={<PaymentsIndex />} />
             <Route path="/payments/cash-closing" element={<CashClosingPage />} />
           </Route>
 
           {/* Reportes: cualquier rol (solo totales) */}
           <Route path="/reports" element={<DashboardPage />} />
-          <Route path="/reports/income" element={<IncomeReportPage />} />
+          <Route element={<RequireAuth roles={['admin', 'medico']} />}>
+            <Route path="/reports/income" element={<IncomeReportPage />} />
+          </Route>
           <Route path="/reports/patients" element={<PatientsReportPage />} />
           <Route path="/reports/appointments" element={<AppointmentsReportPage />} />
           <Route element={<RequireAuth roles={['admin', 'medico']} />}>

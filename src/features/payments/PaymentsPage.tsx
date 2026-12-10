@@ -1,6 +1,6 @@
 import { FilterXIcon, PlusIcon, ReceiptIcon, SearchIcon, SearchXIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -90,6 +90,13 @@ const columns = col.columns([
 const HIDDEN_BY_DEFAULT = { registrado_por: false }
 const TODOS = 'todos'
 const COLUMN_FILTERS = ['estado', 'metodo_pago', 'from', 'to'] as const
+
+/** `/payments`: la lista de pagos es solo de la secretaria; el admin va directo al cierre de caja (solo totales). */
+export function PaymentsIndex() {
+  const { user } = useAuth()
+  if (!can.viewPaymentList(user?.rol)) return <Navigate to="/payments/cash-closing" replace />
+  return <PaymentsPage />
+}
 
 /** `/payments` — pagos de los pacientes (secretaria gestiona; admin solo lee). */
 export function PaymentsPage() {

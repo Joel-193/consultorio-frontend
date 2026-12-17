@@ -27,8 +27,11 @@ dist-ssr
 # Environment
 .env
 
-# Claude Code (local)
-.claude/settings.local.json
+# Claude Code / tooling local
+.claude/
+CLAUDE.md
+.superpowers/
+docs/superpowers/
 
 # Capturas y registros de Playwright MCP
 .playwright-mcp/

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/PasswordInput'
 import { canAccess } from '@/layouts/navigation'
 import { ApiError } from '@/lib/api'
 import { applyApiErrors } from '@/lib/form-errors'
@@ -102,7 +103,7 @@ export function LoginPage() {
                     id="email"
                     type="email"
                     autoComplete="username"
-                    placeholder="usuario@consultorio.test"
+                    placeholder="usuario@consultorio.com"
                     aria-invalid={!!errors.email}
                     autoFocus
                     {...form.register('email')}
@@ -111,9 +112,8 @@ export function LoginPage() {
                 </Field>
                 <Field data-invalid={!!errors.password}>
                   <FieldLabel htmlFor="password">Contraseña</FieldLabel>
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete="current-password"
                     aria-invalid={!!errors.password}
                     {...form.register('password')}

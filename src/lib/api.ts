@@ -52,7 +52,8 @@ interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: Query) {
-  const url = new URL(BASE_URL + (path.startsWith('/') ? path : `/${path}`))
+  // Base: el origen actual, para que VITE_API_URL pueda ser relativa (p. ej. /api en producción).
+  const url = new URL(BASE_URL + (path.startsWith('/') ? path : `/${path}`), globalThis.location?.origin)
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value))
   }
